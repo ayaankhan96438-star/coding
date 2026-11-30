@@ -37,19 +37,24 @@ function compareSqlValues(left, right) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function findColumnIndex(resultSet, expectedSet, columnName) {
-  const direct = resultSet.columns.findIndex((column) => String(column).toLowerCase() === String(columnName).toLowerCase());
-  if (direct >= 0) return direct;
-
-  // If a valid query uses a different alias, map the requested output column by
-  // its values instead of requiring the exact reference column label.
-  const expectedIndex = expectedSet.columns.findIndex((column) => String(column).toLowerCase() === String(columnName).toLowerCase());
+function findColumnIndex(resultSet, expectedSet, columnName, usedIndexes = new Set(), expectedColumnIndex = -1) {
+  const expectedIndex = expectedColumnIndex >= 0
+    ? expectedColumnIndex
+    : expectedSet.columns.findIndex((column) => String(column).toLowerCase() === String(columnName).toLowerCase());
   if (expectedIndex < 0) return -1;
-  const signature = expectedSet.values.map((row) => cellKey(row[expectedIndex])).sort().join('\u001f');
-  const mapped = resultSet.columns.findIndex((_, index) =>
-    resultSet.values.map((row) => cellKey(row[index])).sort().join('\u001f') === signature
+
+  // Match values as well as labels. This supports aliases and duplicate labels
+  // such as two joined tables that both return a column named "id".
+  const expectedSignature = expectedSet.values.map((row) => cellKey(row[expectedIndex])).sort().join('\u001f');
+  const matchingIndexes = resultSet.columns.map((_, index) => index).filter((index) => {
+    if (usedIndexes.has(index)) return false;
+    const signature = resultSet.values.map((row) => cellKey(row[index])).sort().join('\u001f');
+    return signature === expectedSignature;
+  });
+  const direct = matchingIndexes.find((index) =>
+    String(resultSet.columns[index]).toLowerCase() === String(columnName).toLowerCase()
   );
-  return mapped >= 0 ? mapped : -1;
+  return direct ?? matchingIndexes[0] ?? -1;
 }
 
 function isSortedBy(actualSet, expectedSet, sortRules) {
@@ -92,10 +97,22 @@ export function compareResults(actualRaw, expectedRaw, question = {}) {
     const actualRows = actualSet.values || [];
     const expectedRows = expectedSet.values || [];
 
-    if (actualColumns.length !== expectedColumns.length) return { equal: false, reason: 'wrong number of columns' };
+    // A learner may return extra columns (for example, SELECT * when the task
+    // asks for only student and marks). Grade the requested output columns as a
+    // projection of the actual result, but never allow missing requested columns.
+    const usedActualColumns = new Set();
+    const expectedColumnIndexes = expectedColumns.map((column, expectedColumnIndex) => {
+      const actualColumnIndex = findColumnIndex(actualSet, expectedSet, column, usedActualColumns, expectedColumnIndex);
+      if (actualColumnIndex >= 0) usedActualColumns.add(actualColumnIndex);
+      return actualColumnIndex;
+    });
+    if (expectedColumnIndexes.some((columnIndex) => columnIndex < 0)) {
+      return { equal: false, reason: 'one or more requested columns are missing from the result' };
+    }
     if (actualRows.length !== expectedRows.length) return { equal: false, reason: 'wrong number of rows' };
 
-    const actualCanonical = canonicalRows(actualRows);
+    const projectedActualRows = actualRows.map((row) => expectedColumnIndexes.map((columnIndex) => row[columnIndex]));
+    const actualCanonical = canonicalRows(projectedActualRows);
     const expectedCanonical = canonicalRows(expectedRows);
     const unorderedActual = [...actualCanonical].sort();
     const unorderedExpected = [...expectedCanonical].sort();

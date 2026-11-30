@@ -192,11 +192,13 @@ class SqlQuestionAuditTests(unittest.TestCase):
         self.assertIn('renderSchemaViewer(previewSource, true);', app)
         self.assertIn('function renderSchemaViewer(sourceDb = db, isQueryPreview = false)', app)
         self.assertIn('queryPreviewVisible = Boolean(isQueryPreview);', app)
-        self.assertIn('renderQueryResultsInSchemaViewer(results)', app)
+        self.assertIn('renderQueryResultsInSchemaViewer(results, sql)', app)
         preview_fn = app[app.index('function renderQueryResultsInSchemaViewer('):app.index('function isSingleReadOnlySelect(')]
         self.assertIn('resultSet?.columns', preview_fn)
         self.assertIn('resultSet?.values', preview_fn)
-        self.assertIn("heading.textContent = 'Query result';", preview_fn)
+        self.assertIn('const sourceTables = getQuerySourceTableNames(sql);', preview_fn)
+        self.assertIn('`Table: ${sourceTables[0]}`', preview_fn)
+        self.assertIn('function getQuerySourceTableNames(sql)', app)
         preview_schedule = app[app.index('function scheduleQueryPreview('):app.index('function renderSchemaViewer(')]
         self.assertNotIn('createFreshDatabase(', preview_schedule, 'preview must not rebuild/reseed the whole sample database on each keystroke')
         self.assertIn('if (!hasRequiredSemicolon(sql)) return;', preview_schedule, 'incomplete SQL must leave the last successful preview visible')

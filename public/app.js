@@ -2,7 +2,7 @@ import { isLessonAccessible, isUnlocked } from './access.js?v=20261124-course-na
 import { cloneDatabase, createFreshDatabase, loadSqlModule } from './database.js?v=20261125-fast-query-preview-01';
 import { saveQueryHistory } from './tools.js?v=20261122-platform-tracks-sequence-02';
 import { resetSingleTaskProgress, wasBrowserReload } from './progress-state.mjs?v=20261125-refresh-and-preview-fix-01';
-import { compareResults } from './sql-answer-checker.mjs?v=20261124-answer-based-checker-03';
+import { compareResults } from './sql-answer-checker.mjs?v=20261130-extra-column-answer-check-01';
 import { getFirstAvailableQuestion, getNextCourseTopic, getNextUnsolvedQuestionAfter, getSharedEditorDraft, hasRequiredSemicolon, normalizeSharedEditorDraft } from './sql-practice-flow.mjs?v=20261125-global-auto-advance-01';
 
 const PROGRESS_KEY = 'querypath-progress-v2';
@@ -1110,8 +1110,19 @@ function cancelQueryPreview() {
   }
 }
 
-/** Show the exact result columns returned by the user's SELECT / WITH query. */
-function renderQueryResultsInSchemaViewer(resultSets) {
+/** Identify the source tables so a SELECT preview never hides the table name. */
+function getQuerySourceTableNames(sql) {
+  const names = [];
+  const pattern = /\b(?:FROM|JOIN)\s+(?:(?:main|temp)\s*\.\s*)?(?:\"((?:\"\"|[^\"])*)\"|`([^`]+)`|\[([^\]]+)\]|([a-zA-Z_][a-zA-Z0-9_$]*))/gi;
+  for (const match of String(sql || '').matchAll(pattern)) {
+    const name = (match[1] ?? match[2] ?? match[3] ?? match[4] ?? '').replace(/\"\"/g, '\"');
+    if (name && !names.some((existing) => existing.toLowerCase() === name.toLowerCase())) names.push(name);
+  }
+  return names;
+}
+
+/** Show the exact result columns while keeping their source table name visible. */
+function renderQueryResultsInSchemaViewer(resultSets, sql = '') {
   const root = $('#schema-viewer');
   const heading = $('#table-heading');
   const tabularResults = Array.isArray(resultSets)
@@ -1119,10 +1130,17 @@ function renderQueryResultsInSchemaViewer(resultSets) {
     : [];
   if (!root || !tabularResults.length) return false;
 
-  if (heading) heading.textContent = 'Query result';
+  const sourceTables = getQuerySourceTableNames(sql);
+  if (heading) {
+    heading.textContent = sourceTables.length === 1
+      ? `Table: ${sourceTables[0]}`
+      : sourceTables.length > 1
+        ? `Tables: ${sourceTables.join(' + ')}`
+        : 'Query result';
+  }
   root.innerHTML = `
     <section class="table-preview-unit query-result-preview">
-      <p class="table-caption">Result of your SQL query · showing selected columns only</p>
+      <p class="table-caption">Query result · showing selected columns only</p>
       ${renderResultSets(tabularResults)}
     </section>
   `;
@@ -1166,7 +1184,7 @@ async function applyQueryPreview(sql, previewVersion = queryPreviewVersion, sele
       || currentQuestionId !== selectedQuestionId
       || String($('#query')?.value || '').trim() !== sql) return false;
 
-    if (!renderQueryResultsInSchemaViewer(resultSets)) {
+    if (!renderQueryResultsInSchemaViewer(resultSets, sql)) {
       // Non-result statements still get a preview of the changed tables. Mark
       // it as an active query preview so navigation does not flash base tables.
       renderSchemaViewer(previewSource, true);
@@ -1417,7 +1435,7 @@ function runQuery() {
     output.innerHTML = renderResultSets(results);
     // SELECT results replace the full-table preview with exactly the columns
     // returned by the user's query. Non-result statements keep the schema view.
-    if (!renderQueryResultsInSchemaViewer(results)) renderSchemaViewer();
+    if (!renderQueryResultsInSchemaViewer(results, sql)) renderSchemaViewer();
     status.textContent = '✓ Query executed successfully. Database previews refreshed.';
     status.className = 'status good';
   } catch (error) {
