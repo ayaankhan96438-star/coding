@@ -182,7 +182,11 @@ class SqlQuestionAuditTests(unittest.TestCase):
         css = (ROOT / 'public' / 'course.css').read_text(encoding='utf-8')
         site_css = (ROOT / 'public' / 'style.css').read_text(encoding='utf-8')
         input_listener = app[app.index("document.addEventListener('input'"):app.index("document.addEventListener('click'")]
-        self.assertIn("if (event.target?.id === 'query') {\n    saveSharedEditorDraft(event.target.value);\n    scheduleAutoCheck();\n    scheduleQueryPreview();\n  }", input_listener)
+        self.assertIn("if (event.target?.id === 'query') {", input_listener)
+        self.assertIn('if (!db) queryEditedWhileEngineLoading = true;', input_listener, 'typing during SQL.js startup must be preserved for checking after initialization')
+        self.assertIn('saveSharedEditorDraft(event.target.value);', input_listener)
+        self.assertIn('scheduleAutoCheck();', input_listener)
+        self.assertIn('scheduleQueryPreview();', input_listener)
         self.assertIn('function scheduleQueryPreview()', app)
         self.assertIn("import { cloneDatabase, createFreshDatabase, loadSqlModule }", app)
         self.assertIn('const QUERY_PREVIEW_DELAY_MS = 20;', app)

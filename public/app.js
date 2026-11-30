@@ -42,6 +42,7 @@ let autoCheckVersion = 0;
 let queryPreviewTimer = null;
 let queryPreviewVersion = 0;
 let queryPreviewVisible = false;
+let queryEditedWhileEngineLoading = false;
 const AUTO_CHECK_DELAY_MS = 750;
 const QUERY_PREVIEW_DELAY_MS = 20;
 let navigationVersion = 0;
@@ -659,7 +660,11 @@ function getTopicSlugForQuestion(questionId, lessonIndex) {
 
 function renderInteractiveTutorial() {
   const root = $('#interactive-topics');
-  if (!root || !lessons.length) return;
+  if (!root) return;
+  if (!lessons.length) {
+    root.innerHTML = '<div class="tutorial-menu-head"><strong>All Lessons</strong><button type="button" class="tutorial-close" data-action="close-tutorial" aria-label="Close lessons">×</button></div><div class="tutorial-topic-panel"><p class="tutorial-loading">Loading lessons…</p></div>';
+    return;
+  }
   const lessonLinks = SQL_TOPICS.map((topic, index) => {
     const selected = currentTopicSlug === topic.slug;
     return `<button type="button" class="tutorial-topic-option ${selected ? 'active' : ''}" data-action="open-topic" data-topic-slug="${escapeHtml(topic.slug)}" aria-current="${selected ? 'page' : 'false'}">
@@ -709,10 +714,12 @@ tutorialMenuRoot?.addEventListener('click', (event) => {
     const topic = TOPIC_BY_SLUG[topicButton.dataset.topicSlug];
     if (topic) {
       setTutorialMenuOpen(false);
-      if (document.body.dataset.page === 'lessons') {
-        window.location.href = `practice.html?lesson=${topic.lessonIndex}&topic=${encodeURIComponent(topic.slug)}`;
-      } else {
+      if (document.body.dataset.page === 'practice') {
         openLesson(topic.lessonIndex, true, null, topic.slug);
+      } else {
+        // Home and Lessons are catalogue pages, not the practice workspace.
+        // Always navigate those pages to the selected lesson's practice view.
+        window.location.href = `practice.html?lesson=${topic.lessonIndex}&topic=${encodeURIComponent(topic.slug)}`;
       }
     }
     return;
@@ -1038,7 +1045,7 @@ function render() {
         <div id="schema-viewer" class="table-preview">Preparing the sample table…</div>
         <section class="practice-area" aria-label="SQL query editor">
           <label class="editor-label" for="query">SQL query</label>
-          <textarea id="query" class="editor" spellcheck="false" aria-label="Write your SQL query" placeholder="Write your SQL query here…" disabled></textarea>
+          <textarea id="query" class="editor" spellcheck="false" aria-label="Write your SQL query" placeholder="Write your SQL query here…"></textarea>
           <div class="editor-footer">
             <p id="answer-message" class="answer-message" role="status" aria-live="polite" hidden></p>
             <div class="editor-footer-actions">
@@ -1079,27 +1086,6 @@ function render() {
   if (!queryPreviewVisible) renderSchemaViewer();
   refreshFinishLessonButton();
 
-  // The editor is re-rendered on every task navigation, so bind the reset action
-  // directly to the current button instead of relying on document-level delegation.
-  const resetButton = $('#reset-current-task-button');
-  if (resetButton) {
-    resetButton.addEventListener('click', async () => {
-      if (!window.confirm('Reset every SQL question across all 21 lessons, including XP and streaks? Bookmarks and profile details will be kept.')) return;
-      resetButton.disabled = true;
-      try {
-        await resetAllCourseProgress();
-      } catch (error) {
-        console.error('Could not reset all CodeBolt SQL progress:', error);
-        const message = $('#answer-message');
-        if (message) {
-          message.hidden = false;
-          message.className = 'answer-message bad';
-          message.textContent = `Could not reset all progress: ${error.message || 'Unknown error'}`;
-        }
-        resetButton.disabled = false;
-      }
-    });
-  }
 }
 
 function cancelQueryPreview() {
@@ -1291,6 +1277,7 @@ async function init() {
 
 
 async function openLesson(index, shouldScroll = true, preferredQuestionId = null, preferredTopicSlug = null, checkExistingDraft = false) {
+  queryEditedWhileEngineLoading = false;
   const requestedIndex = Math.max(0, Math.min(lessons.length - 1, Number(index) || 0));
   if (!isLessonUnlocked(requestedIndex)) return;
   const message = $('#lesson-access-message');
@@ -1337,7 +1324,7 @@ async function openLesson(index, shouldScroll = true, preferredQuestionId = null
   if (answerMessage) {
     answerMessage.hidden = false;
     answerMessage.className = 'answer-message';
-    answerMessage.textContent = 'Preparing the sample database…';
+    answerMessage.textContent = 'Loading the SQL engine… You can start typing while it loads.';
   }
   setPracticeEnabled(false);
   if (shouldScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1358,6 +1345,11 @@ async function openLesson(index, shouldScroll = true, preferredQuestionId = null
     queryPreviewVisible = false;
     renderSchemaViewer();
     setPracticeEnabled(true);
+    if (queryEditedWhileEngineLoading) {
+      queryEditedWhileEngineLoading = false;
+      scheduleQueryPreview();
+      scheduleAutoCheck();
+    }
     if (answerMessage) {
       const selectedProgress = currentQuestionId ? getQuestionProgress(currentQuestionId) : null;
       const lessonComplete = getActiveFreeTaskCount() > 0 && getActiveFreeTaskSolvedCount() === getActiveFreeTaskCount();
@@ -1387,15 +1379,17 @@ async function openLesson(index, shouldScroll = true, preferredQuestionId = null
       message.className = 'answer-message bad';
       message.textContent = `SQL engine could not start: ${error.message || 'Check your internet connection and refresh the page.'}`;
     }
-    setPracticeEnabled(false);
+    setPracticeEnabled(true);
   }
 }
 
 function setPracticeEnabled(enabled) {
+  // SQL.js can be slow or temporarily unavailable. Never lock the editor or the
+  // local reset action while the engine initializes; checking waits for db.
   const textarea = $('#query');
   const resetButton = $('#reset-current-task-button');
-  if (textarea) textarea.disabled = !enabled;
-  if (resetButton) resetButton.disabled = !enabled;
+  if (textarea) textarea.disabled = false;
+  if (resetButton) resetButton.disabled = false;
 }
 
 function selectQuestion(id) {
@@ -1580,7 +1574,7 @@ function scheduleAutoCheck() {
   const sql = textarea?.value.trim();
   const question = getQuestionById(questionId)?.question;
   if (!question || getQuestionProgress(questionId).status !== 'solved') cancelAutoAdvance();
-  if (!textarea || textarea.disabled || !question || !sql || !hasSqlQueryText(sql)) return;
+  if (!textarea || textarea.disabled || !db || !question || !sql || !hasSqlQueryText(sql)) return;
 
   const checkVersion = autoCheckVersion;
   autoCheckTimer = window.setTimeout(async () => {
@@ -1736,6 +1730,7 @@ async function resetAllCourseProgress() {
   }
 
   const { question } = selection;
+  queryEditedWhileEngineLoading = false;
   cancelAutoAdvance();
   cancelAutoCheck();
   cancelQueryPreview();
@@ -1768,20 +1763,26 @@ async function resetAllCourseProgress() {
   renderAchievements();
   updateProgress();
 
-  // Sync the full reset before rebuilding the active lesson. Other account data
-  // (bookmarks and profile details) remains untouched by saveAccountState().
-  const cloudSaved = await window.QueryPathAccount?.saveAccountState?.();
-  await openLesson(currentLessonIndex, false, question.id, currentTopicSlug);
-
+  // Re-render immediately from the cleared local state. Neither Firebase nor
+  // SQL.js is allowed to hold the reset button hostage while a network request runs.
+  const activeLessonIndex = currentLessonIndex;
+  const activeTopicSlug = currentTopicSlug;
+  const activeQuestionId = question.id;
+  const refreshPromise = openLesson(activeLessonIndex, false, activeQuestionId, activeTopicSlug);
   const message = $('#answer-message');
   if (message) {
     message.hidden = false;
     message.className = 'answer-message good';
-    const signedIn = Boolean(window.QueryPathAccountState?.user);
-    message.textContent = signedIn && cloudSaved === false
-      ? 'All SQL question progress was reset on this device, but cloud sync failed. Check your account connection.'
-      : 'All SQL questions across all 21 lessons have been reset. XP and streaks are cleared; bookmarks and profile details are kept.';
+    message.textContent = 'All SQL questions across all 21 lessons have been reset. XP and streaks are cleared; bookmarks and profile details are kept.';
   }
+  void refreshPromise.catch((error) => console.warn('The practice view could not refresh after reset:', error));
+  void Promise.resolve(window.QueryPathAccount?.saveAccountState?.()).then((cloudSaved) => {
+    const signedIn = Boolean(window.QueryPathAccountState?.user);
+    if (signedIn && cloudSaved === false) {
+      const currentMessage = $('#answer-message');
+      if (currentMessage) currentMessage.textContent = 'All SQL questions were reset on this device. Cloud sync is unavailable, so the reset may not appear on another device yet.';
+    }
+  }).catch((error) => console.warn('The reset is saved locally, but cloud sync failed:', error));
 }
 function refreshFinishLessonButton() {
   const button = $('#finish-lesson-button');
@@ -1976,6 +1977,8 @@ async function start() {
     } else {
       renderHomePage();
     }
+    // Home, Lessons, and Practice all expose the same All Lessons menu.
+    renderInteractiveTutorial();
     updateProgress();
     if (refreshedByBrowser && document.body.dataset.page === 'practice') {
       const refreshMessage = $('#answer-message');
@@ -2007,6 +2010,7 @@ async function start() {
 
 document.addEventListener('input', (event) => {
   if (event.target?.id === 'query') {
+    if (!db) queryEditedWhileEngineLoading = true;
     saveSharedEditorDraft(event.target.value);
     scheduleAutoCheck();
     scheduleQueryPreview();
@@ -2016,6 +2020,27 @@ document.addEventListener('input', (event) => {
 document.addEventListener('click', (event) => {
   const eventTarget = event.target instanceof Element ? event.target : null;
   if (!eventTarget || eventTarget.closest('#interactive-topics')) return;
+
+  // Delegate Reset so replacing the lesson workspace never drops its handler.
+  const resetButton = eventTarget.closest('#reset-current-task-button');
+  if (resetButton) {
+    event.preventDefault();
+    if (!window.confirm('Reset every SQL question across all 21 lessons, including XP and streaks? Bookmarks and profile details will be kept.')) return;
+    resetButton.disabled = true;
+    void resetAllCourseProgress().catch((error) => {
+      console.error('Could not reset all CodeBolt SQL progress:', error);
+      const message = $('#answer-message');
+      if (message) {
+        message.hidden = false;
+        message.className = 'answer-message bad';
+        message.textContent = `Could not reset all progress: ${error.message || 'Unknown error'}`;
+      }
+      const currentResetButton = $('#reset-current-task-button');
+      if (currentResetButton) currentResetButton.disabled = false;
+    });
+    return;
+  }
+
   const control = eventTarget.closest('[data-action]');
   if (!control) return;
   const action = control.dataset.action;

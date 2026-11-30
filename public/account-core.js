@@ -3,6 +3,18 @@ import { clearQuestionProgressForReload } from './progress-state.mjs?v=20261125-
 
 const FIREBASE_VERSION = '13.4.0';
 const CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
+const FIREBASE_MODULE_TIMEOUT_MS = 4500;
+const FIREBASE_AUTH_TIMEOUT_MS = 4500;
+
+function withTimeout(promise, timeoutMs, message) {
+  let timeoutId;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timeoutId = window.setTimeout(() => reject(new Error(message)), timeoutMs);
+    })
+  ]).finally(() => window.clearTimeout(timeoutId));
+}
 const STORAGE_KEYS = {
   progress: 'querypath-progress-v2',
   gamification: 'querypath-gamification-v1',
@@ -79,10 +91,24 @@ function initializeServices() {
 async function waitForInitialAuthState(auth, onAuthStateChanged) {
   return new Promise((resolve, reject) => {
     let unsubscribe = null;
-    unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (unsubscribe) unsubscribe();
-      resolve(user || null);
-    }, reject);
+    let settled = false;
+    const finish = (error, user) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      try { unsubscribe?.(); } catch {}
+      if (error) reject(error);
+      else resolve(user || null);
+    };
+    const timeoutId = window.setTimeout(() => {
+      finish(new Error('Firebase sign-in state took too long. CodeBolt will continue in local mode.'));
+    }, FIREBASE_AUTH_TIMEOUT_MS);
+    try {
+      unsubscribe = onAuthStateChanged(auth, (user) => finish(null, user), (error) => finish(error));
+      if (settled) { try { unsubscribe?.(); } catch {} }
+    } catch (error) {
+      finish(error);
+    }
   });
 }
 
@@ -142,7 +168,11 @@ export async function initializeAccount() {
     return { configured: false, user: null, error: null };
   }
   try {
-    const ready = await initializeServices();
+    const ready = await withTimeout(
+      initializeServices(),
+      FIREBASE_MODULE_TIMEOUT_MS,
+      'Firebase services took too long to load. CodeBolt will continue in local mode.'
+    );
     const user = await waitForInitialAuthState(ready.auth, ready.authModule.onAuthStateChanged);
     accountUser = user;
     let dataError = null;

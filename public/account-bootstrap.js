@@ -1,5 +1,5 @@
 // Starts Firebase account hydration early on every CodeBolt page.
-window.QueryPathAccountReady = import('./account-core.js?v=20261125-refresh-and-preview-fix-01')
+window.QueryPathAccountReady = import('./account-core.js?v=20261130-startup-recovery-01')
   .then(async (account) => {
     window.QueryPathAccount = account;
     const state = await account.initializeAccount();
