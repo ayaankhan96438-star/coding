@@ -1,6 +1,6 @@
 /** Shared SQL practice-flow rules. Kept pure so the exact behaviour can be tested. */
-export function hasRequiredSemicolon(sql) {
-  return /;\s*$/.test(String(sql ?? '').trim());
+export function hasSqlQueryText(sql) {
+  return Boolean(String(sql ?? '').trim());
 }
 
 /** Return the first question, in course order, that is unlocked and unsolved. */

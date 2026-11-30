@@ -5,15 +5,15 @@ import {
   getNextUnsolvedQuestion,
   getNextUnsolvedQuestionAfter,
   getSharedEditorDraft,
-  hasRequiredSemicolon,
+  hasSqlQueryText,
   normalizeSharedEditorDraft
 } from '../public/sql-practice-flow.mjs';
 
-assert.equal(hasRequiredSemicolon('SELECT * FROM school'), false, 'a query without a semicolon cannot be submitted');
-assert.equal(hasRequiredSemicolon('SELECT * FROM school;'), true);
-assert.equal(hasRequiredSemicolon('SELECT *\nFROM school;\n  '), true, 'trailing whitespace after the terminator is okay');
-assert.equal(hasRequiredSemicolon('SELECT * FROM school; -- trailing comment'), false, 'the semicolon must terminate the complete input');
-assert.equal(hasRequiredSemicolon(''), false);
+assert.equal(hasSqlQueryText('SELECT * FROM school'), true, 'a query without a semicolon can be submitted');
+assert.equal(hasSqlQueryText('SELECT * FROM school;'), true, 'a query with a semicolon can also be submitted');
+assert.equal(hasSqlQueryText('SELECT *\nFROM school;\n  '), true, 'trailing whitespace is okay');
+assert.equal(hasSqlQueryText('SELECT * FROM school -- trailing comment'), true, 'a trailing SQL comment does not require a semicolon');
+assert.equal(hasSqlQueryText(''), false);
 
 const questions = [1, 2, 3, 4, 5].map((number) => ({ id: `q${number}` }));
 assert.equal(getFirstAvailableQuestion(questions, () => true).id, 'q1', 'refresh starts at the first accessible question even when already solved');
@@ -84,4 +84,4 @@ assert.equal(getSharedEditorDraft(null, { q1: q1Answer, q2: 'SELECT teacher FROM
 assert.equal(getSharedEditorDraft(null, {}, 'q1', 'SELECT * FROM school;'), 'SELECT * FROM school;');
 assert.equal(getSharedEditorDraft('', { q1: q1Answer }, 'q1'), '', 'an explicitly saved empty shared editor wins over legacy drafts');
 
-console.log('SQL practice flow tests passed: semicolon gate, ordered auto-advance and one shared editor that never auto-clears/swaps answers.');
+console.log('SQL practice flow tests passed: optional semicolon, ordered auto-advance and one shared editor that never auto-clears/swaps answers.');
