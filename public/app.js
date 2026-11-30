@@ -660,25 +660,20 @@ function getTopicSlugForQuestion(questionId, lessonIndex) {
 function renderInteractiveTutorial() {
   const root = $('#interactive-topics');
   if (!root || !lessons.length) return;
-  const lessonCards = SQL_TOPICS.map((topic, index) => {
-    const questions = getQuestionsForTopic(topic);
-    const freeCount = questions.filter((question) => isUnlocked(question)).length;
-    const solved = questions.filter((question) => isUnlocked(question) && getQuestionProgress(question.id).status === 'solved').length;
+  const lessonLinks = SQL_TOPICS.map((topic, index) => {
     const selected = currentTopicSlug === topic.slug;
-    return `<button type="button" class="tutorial-topic-option ${selected ? 'active' : ''}" data-action="open-topic" data-topic-slug="${topic.slug}" aria-current="${selected ? 'page' : 'false'}">
-      <span class="tutorial-topic-number">${String(index + 1).padStart(2, '0')}</span>
-      <span class="tutorial-topic-copy"><strong>${escapeHtml(topic.title)}</strong><small>${freeCount} free · 5 premium · ${solved}/${freeCount} free solved</small></span>
-      <span class="tutorial-topic-arrow" aria-hidden="true">→</span>
+    return `<button type="button" class="tutorial-topic-option ${selected ? 'active' : ''}" data-action="open-topic" data-topic-slug="${escapeHtml(topic.slug)}" aria-current="${selected ? 'page' : 'false'}">
+      <span class="tutorial-topic-number">${index + 1}.</span>
+      <span class="tutorial-topic-copy">${escapeHtml(topic.title)}</span>
     </button>`;
   }).join('');
   root.innerHTML = `
     <div class="tutorial-menu-head">
-      <div><span class="tutorial-menu-eyebrow">SQL LEARNING PATH</span><strong>All 21 Lessons</strong></div>
-      <span class="tutorial-menu-count">21 TOPICS</span>
+      <strong>All Lessons</strong>
       <button type="button" class="tutorial-close" data-action="close-tutorial" aria-label="Close lessons">×</button>
     </div>
-    <div class="tutorial-topic-panel" aria-label="All SQL lessons">
-      <div class="tutorial-topic-options">${lessonCards}</div>
+    <div class="tutorial-topic-panel" aria-label="All 21 Lessons">
+      <div class="tutorial-topic-options">${lessonLinks}</div>
     </div>`;
 }
 
@@ -714,7 +709,11 @@ tutorialMenuRoot?.addEventListener('click', (event) => {
     const topic = TOPIC_BY_SLUG[topicButton.dataset.topicSlug];
     if (topic) {
       setTutorialMenuOpen(false);
-      openLesson(topic.lessonIndex, true, null, topic.slug);
+      if (document.body.dataset.page === 'lessons') {
+        window.location.href = `practice.html?lesson=${topic.lessonIndex}&topic=${encodeURIComponent(topic.slug)}`;
+      } else {
+        openLesson(topic.lessonIndex, true, null, topic.slug);
+      }
     }
     return;
   }

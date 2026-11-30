@@ -26,7 +26,7 @@
         </nav>
       </div>
       <div class="site-header-actions">
-        ${showSqlTopicButton ? `<button type="button" id="tutorial-toggle" class="site-topic-toggle" data-action="toggle-tutorial" aria-controls="interactive-topics" aria-expanded="false"><span aria-hidden="true">▤</span> All topics</button>` : ''}
+        ${showSqlTopicButton ? `<button type="button" id="tutorial-toggle" class="site-topic-toggle" data-action="toggle-tutorial" aria-controls="interactive-topics" aria-expanded="false"><span aria-hidden="true">▤</span> All Lessons</button>` : ''}
         <a class="site-account-link" data-account-link href="login.html">Sign up</a>
       </div>
     </header>`;
