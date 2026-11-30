@@ -264,11 +264,17 @@ function renderLessonsCatalog() {
     const percent = available ? Math.round((solved / available) * 100) : 0;
     return `
       <article class="catalog-card">
-        <div class="catalog-card-top"><span class="catalog-number">LESSON ${String(index + 1).padStart(2, '0')}</span><span class="catalog-status">${solved}/${available} free done</span></div>
-        <h2>${escapeHtml(lesson.title)}</h2>
-        <p>${escapeHtml(lesson.subtitle)}</p>
-        <div class="catalog-progress"><span style="width:${percent}%"></span></div>
-        <div class="catalog-card-bottom"><small>${available} free · ${lessonQuestions.length - available} premium locked</small><a class="page-button" href="practice.html?lesson=${index}&topic=${encodeURIComponent(SQL_TOPICS[index].slug)}">Open lesson <span aria-hidden="true">→</span></a></div>
+        <span class="catalog-number" aria-label="Lesson ${index + 1}">${index + 1}</span>
+        <div class="catalog-card-main">
+          <h2>${escapeHtml(lesson.title)}</h2>
+          <p>${escapeHtml(lesson.subtitle)}</p>
+          <div class="catalog-progress" role="progressbar" aria-label="Lesson progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="width:${percent}%"></span></div>
+        </div>
+        <div class="catalog-card-side">
+          <span class="catalog-status">${solved}/${available} free done</span>
+          <small>${available} free · ${lessonQuestions.length - available} premium</small>
+          <a class="page-button" href="practice.html?lesson=${index}&topic=${encodeURIComponent(SQL_TOPICS[index].slug)}">Open lesson <span aria-hidden="true">→</span></a>
+        </div>
       </article>
     `;
   }).join('');
