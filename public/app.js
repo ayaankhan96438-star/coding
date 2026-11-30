@@ -1,9 +1,9 @@
 import { isLessonAccessible, isUnlocked } from './access.js?v=20261124-course-navigation-any-order-02';
 import { cloneDatabase, createFreshDatabase, loadSqlModule } from './database.js?v=20261125-fast-query-preview-01';
 import { saveQueryHistory } from './tools.js?v=20261122-platform-tracks-sequence-02';
-import { resetSingleTaskProgress, wasBrowserReload } from './progress-state.mjs?v=20261125-refresh-and-preview-fix-01';
+import { clearAllCourseProgress, wasBrowserReload } from './progress-state.mjs?v=20261130-reset-all-progress-01';
 import { compareResults } from './sql-answer-checker.mjs?v=20261130-extra-column-answer-check-01';
-import { getFirstAvailableQuestion, getNextCourseTopic, getNextUnsolvedQuestionAfter, getSharedEditorDraft, hasRequiredSemicolon, normalizeSharedEditorDraft } from './sql-practice-flow.mjs?v=20261125-global-auto-advance-01';
+import { getFirstAvailableQuestion, getNextCourseTopic, getNextUnsolvedQuestionAfter, getSharedEditorDraft, hasSqlQueryText, normalizeSharedEditorDraft } from './sql-practice-flow.mjs?v=20261130-semicolon-optional-01';
 
 const PROGRESS_KEY = 'querypath-progress-v2';
 const GAMIFICATION_KEY = 'querypath-gamification-v1';
@@ -1042,11 +1042,10 @@ function render() {
           <div class="editor-footer">
             <p id="answer-message" class="answer-message" role="status" aria-live="polite" hidden></p>
             <div class="editor-footer-actions">
-              <button type="button" class="course-button primary check-answer-button" id="check-answer-button" data-action="submit-answer">Check answer</button>
-              <button type="button" class="course-button secondary reset-button" id="reset-current-task-button">Reset progress</button>
+              <button type="button" class="course-button secondary reset-button" id="reset-current-task-button">Reset all progress</button>
             </div>
           </div>
-          <p class="auto-check-note">End every SQL query with a semicolon (;) to solve it · Auto-check is on · Enter makes a new line.</p>
+          <p class="auto-check-note">Semicolon (;) is optional · Auto-check is on · Enter makes a new line.</p>
         </section>
       </div>
 
@@ -1085,16 +1084,17 @@ function render() {
   const resetButton = $('#reset-current-task-button');
   if (resetButton) {
     resetButton.addEventListener('click', async () => {
+      if (!window.confirm('Reset every SQL question across all 21 lessons, including XP and streaks? Bookmarks and profile details will be kept.')) return;
       resetButton.disabled = true;
       try {
-        await resetCurrentTaskProgress();
+        await resetAllCourseProgress();
       } catch (error) {
-        console.error('Could not reset the current Codeora task:', error);
+        console.error('Could not reset all CodeBolt SQL progress:', error);
         const message = $('#answer-message');
         if (message) {
           message.hidden = false;
           message.className = 'answer-message bad';
-          message.textContent = `Could not reset this task: ${error.message || 'Unknown error'}`;
+          message.textContent = `Could not reset all progress: ${error.message || 'Unknown error'}`;
         }
         resetButton.disabled = false;
       }
@@ -1140,7 +1140,6 @@ function renderQueryResultsInSchemaViewer(resultSets, sql = '') {
   }
   root.innerHTML = `
     <section class="table-preview-unit query-result-preview">
-      <p class="table-caption">Query result · showing selected columns only</p>
       ${renderResultSets(tabularResults)}
     </section>
   `;
@@ -1162,7 +1161,7 @@ function isSingleReadOnlySelect(sql) {
 
 async function applyQueryPreview(sql, previewVersion = queryPreviewVersion, selectedQuestionId = currentQuestionId) {
   const sourceDb = db;
-  if (!sourceDb || !sql || !hasRequiredSemicolon(sql)) return false;
+  if (!sourceDb || !sql || !hasSqlQueryText(sql)) return false;
 
   let isolatedDb = null;
   try {
@@ -1209,7 +1208,7 @@ function scheduleQueryPreview() {
   }
   // Preserve the last successful preview while a query is incomplete or being
   // edited. Restore the source table only when the user explicitly clears it.
-  if (!hasRequiredSemicolon(sql)) return;
+  if (!hasSqlQueryText(sql)) return;
 
   const previewVersion = queryPreviewVersion;
   const selectedQuestionId = currentQuestionId;
@@ -1233,7 +1232,8 @@ function renderSchemaViewer(sourceDb = db, isQueryPreview = false) {
         const safeIdentifier = `"${tableName.replace(/"/g, '""')}"`;
         const preview = sourceDb.exec(`SELECT * FROM ${safeIdentifier} LIMIT 10;`)[0];
         const tableHtml = preview ? `<table><thead><tr>${preview.columns.map((column) => `<th>${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${preview.values.map((row) => `<tr>${row.map((value) => `<td>${escapeHtml(displayValue(value))}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="task-empty">This table has no rows yet.</p>';
-        return `<section class="table-preview-unit"><p class="table-caption">Table: ${escapeHtml(tableName)}</p>${tableHtml}</section>`;
+        const tableLabel = relevantTables.length > 1 ? `<p class="table-caption">Table: ${escapeHtml(tableName)}</p>` : '';
+        return `<section class="table-preview-unit">${tableLabel}${tableHtml}</section>`;
       }).join('');
       const heading = $('#table-heading');
       if (heading) heading.textContent = relevantTables.length === 1 ? `Table: ${relevantTables[0]}` : `Tables: ${relevantTables.join(' + ')}`;
@@ -1242,7 +1242,7 @@ function renderSchemaViewer(sourceDb = db, isQueryPreview = false) {
 
     if (activeCreatedTable) {
       const columns = activeCreatedTable.columns;
-      root.innerHTML = `<section class="table-preview-unit"><p class="table-caption">Table to create: ${escapeHtml(activeCreatedTable.name)}</p><table><thead><tr>${columns.map((column) => `<th>${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody><tr><td colspan="${Math.max(1, columns.length)}" class="empty-table-cell">The table will be empty until rows are inserted.</td></tr></tbody></table></section>`;
+      root.innerHTML = `<section class="table-preview-unit"><table><thead><tr>${columns.map((column) => `<th>${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody><tr><td colspan="${Math.max(1, columns.length)}" class="empty-table-cell">The table will be empty until rows are inserted.</td></tr></tbody></table></section>`;
       const heading = $('#table-heading');
       if (heading) heading.textContent = `Table: ${activeCreatedTable.name}`;
       return;
@@ -1254,7 +1254,7 @@ function renderSchemaViewer(sourceDb = db, isQueryPreview = false) {
       return;
     }
     const result = sourceDb.exec(`SELECT * FROM "${fallback.replace(/"/g, '""')}" LIMIT 10;`)[0];
-    root.innerHTML = result ? `<section class="table-preview-unit"><p class="table-caption">Table: ${escapeHtml(fallback)}</p><table><thead><tr>${result.columns.map((column) => `<th>${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${result.values.map((row) => `<tr>${row.map((value) => `<td>${escapeHtml(displayValue(value))}</td>`).join('')}</tr>`).join('')}</tbody></table></section>` : '<p class="task-empty">No sample table is available.</p>';
+    root.innerHTML = result ? `<section class="table-preview-unit"><table><thead><tr>${result.columns.map((column) => `<th>${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${result.values.map((row) => `<tr>${row.map((value) => `<td>${escapeHtml(displayValue(value))}</td>`).join('')}</tr>`).join('')}</tbody></table></section>` : '<p class="task-empty">No sample table is available.</p>';
     const heading = $('#table-heading');
     if (heading) heading.textContent = `Table: ${fallback}`;
   } catch (error) {
@@ -1393,10 +1393,8 @@ async function openLesson(index, shouldScroll = true, preferredQuestionId = null
 
 function setPracticeEnabled(enabled) {
   const textarea = $('#query');
-  const checkButton = $('#check-answer-button');
   const resetButton = $('#reset-current-task-button');
   if (textarea) textarea.disabled = !enabled;
-  if (checkButton) checkButton.disabled = !enabled;
   if (resetButton) resetButton.disabled = !enabled;
 }
 
@@ -1582,7 +1580,7 @@ function scheduleAutoCheck() {
   const sql = textarea?.value.trim();
   const question = getQuestionById(questionId)?.question;
   if (!question || getQuestionProgress(questionId).status !== 'solved') cancelAutoAdvance();
-  if (!textarea || textarea.disabled || !question || !sql || !hasRequiredSemicolon(sql)) return;
+  if (!textarea || textarea.disabled || !question || !sql || !hasSqlQueryText(sql)) return;
 
   const checkVersion = autoCheckVersion;
   autoCheckTimer = window.setTimeout(async () => {
@@ -1663,7 +1661,6 @@ async function submitAnswer() {
   const sql = $('#query')?.value.trim();
   if (questionId && sql !== undefined) saveSharedEditorDraft(sql);
   const message = $('#answer-message');
-  const checkButton = $('#check-answer-button');
   if (!question || !isUnlocked(question) || !message) return;
   cancelAutoAdvance();
   cancelAutoCheck();
@@ -1673,21 +1670,16 @@ async function submitAnswer() {
     message.textContent = 'Write a SQL query first. CodeBolt will also check automatically as you type.';
     return;
   }
-  if (!hasRequiredSemicolon(sql)) {
+  if (!hasSqlQueryText(sql)) {
     message.className = 'answer-message bad';
-    message.textContent = 'Add a semicolon (;) at the end of your SQL query before it can be marked correct.';
+    message.textContent = 'Write a valid SQL query to check your answer. A semicolon (;) is optional.';
     return;
   }
 
   message.className = 'answer-message';
   message.textContent = 'Checking your query…';
-  if (checkButton) checkButton.disabled = true;
   const result = await evaluateQuestionAnswer(sql, question);
-  if (currentQuestionId !== questionId || $('#query')?.value.trim() !== sql) {
-    if (checkButton) checkButton.disabled = false;
-    return;
-  }
-  if (checkButton) checkButton.disabled = false;
+  if (currentQuestionId !== questionId || $('#query')?.value.trim() !== sql) return;
   const correct = result.correct;
   if (correct) {
     await completeCorrectAnswer(question, sql);
@@ -1737,25 +1729,36 @@ function insertTableName(tableName) {
   textarea.setSelectionRange(position, position);
 }
 
-async function resetCurrentTaskProgress() {
+async function resetAllCourseProgress() {
   const selection = getQuestionById(currentQuestionId);
   if (!selection) {
     throw new Error('No active task is selected. Open a lesson task first.');
   }
 
-  const { question, lessonIndex } = selection;
+  const { question } = selection;
   cancelAutoAdvance();
+  cancelAutoCheck();
+  cancelQueryPreview();
   navigationVersion += 1;
 
-  // Reset only this question. Every other task and its XP remain unchanged.
-  const nextState = resetSingleTaskProgress(progressData, gamificationData, question.id, XP_PER_QUESTION);
+  // Reset every SQL question in the course and clear the rewards tied to those
+  // completions. Account bookmarks and profile data are stored separately.
+  const nextState = clearAllCourseProgress();
   progressData = nextState.progress;
   gamificationData = nextState.gamification;
+  questionDrafts = {};
+  sharedEditorDraft = '';
+  sharedEditorDraftLoaded = true;
 
   try {
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(progressData));
     localStorage.setItem(GAMIFICATION_KEY, JSON.stringify(gamificationData));
     localStorage.setItem(SELECTED_QUESTION_KEY, question.id);
+    localStorage.removeItem(SHARED_QUERY_KEY);
+    localStorage.removeItem(QUERY_DRAFTS_KEY);
+    const queryEditor = $('#query');
+    if (queryEditor) queryEditor.value = '';
+    saveSharedEditorDraft('');
   } catch (error) {
     throw new Error(`The browser could not save the reset: ${error.message}`);
   }
@@ -1765,11 +1768,10 @@ async function resetCurrentTaskProgress() {
   renderAchievements();
   updateProgress();
 
-  // Wait for the signed-in account's Firestore write before rebuilding the task UI.
+  // Sync the full reset before rebuilding the active lesson. Other account data
+  // (bookmarks and profile details) remains untouched by saveAccountState().
   const cloudSaved = await window.QueryPathAccount?.saveAccountState?.();
-  const activeTopic = TOPIC_BY_SLUG[currentTopicSlug];
-  const remainsInActiveTopic = Array.isArray(activeTopic?.questionIds) && activeTopic.questionIds.includes(question.id);
-  await openLesson(remainsInActiveTopic ? currentLessonIndex : lessonIndex, false, question.id, remainsInActiveTopic ? currentTopicSlug : null);
+  await openLesson(currentLessonIndex, false, question.id, currentTopicSlug);
 
   const message = $('#answer-message');
   if (message) {
@@ -1777,8 +1779,8 @@ async function resetCurrentTaskProgress() {
     message.className = 'answer-message good';
     const signedIn = Boolean(window.QueryPathAccountState?.user);
     message.textContent = signedIn && cloudSaved === false
-      ? 'This task is unsolved again on this device, but cloud sync failed. Check your account connection.'
-      : 'This task is unsolved again. Your other completed tasks are unchanged.';
+      ? 'All SQL question progress was reset on this device, but cloud sync failed. Check your account connection.'
+      : 'All SQL questions across all 21 lessons have been reset. XP and streaks are cleared; bookmarks and profile details are kept.';
   }
 }
 function refreshFinishLessonButton() {

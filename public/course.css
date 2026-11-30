@@ -790,19 +790,6 @@ body[data-page="home"], body[data-page="practice"] {
   gap: 8px;
   margin-left: auto;
 }
-.course-button.check-answer-button {
-  border-color: #176b4a;
-  background: #176b4a;
-  color: #fff;
-  min-height: 36px;
-  padding: 7px 13px;
-  font-weight: 700;
-}
-.course-button.check-answer-button:hover:not(:disabled) {
-  border-color: #11583b;
-  background: #11583b;
-  color: #fff;
-}
 .auto-check-note {
   margin: 1px 0 0;
   color: #4a5b50;
@@ -964,4 +951,14 @@ body[data-page="home"], body[data-page="practice"] {
   .tutorial-topic-option { min-height: 66px; }
   .lesson-reading { margin: 14px 0 24px; padding: 18px 16px; border-radius: 13px; }
   .lesson-reading .lesson-heading h1 { font-size: 25px; }
+}
+
+
+/* Keep one prominent table title above the preview; the table itself has no duplicate caption. */
+.table-heading-row h2 {
+  margin: 0;
+  color: #202a36;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
 }

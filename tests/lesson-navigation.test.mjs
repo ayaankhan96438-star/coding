@@ -41,7 +41,7 @@ assert.match(readFileSync(new URL('../public/professional.js', import.meta.url),
 assert.match(app, /SQL_TOPIC_GROUPS = \[\{ title: 'SQL Course · 21 Lessons', topics: SQL_TOPICS \}\]/, 'the lesson selector is a single flat list');
 assert.match(app, /All 21 Lessons/, 'the redesigned lesson selector is labelled as one 21-lesson path');
 assert.match(readFileSync(new URL('../legacy-pages/lessons.html', import.meta.url), 'utf8'), /21 lessons/, 'the lessons page displays the new course count');
-assert.match(readFileSync(new URL('../legacy-pages/practice.html', import.meta.url), 'utf8'), /app\.js\?v=20261130-sql-preview-answer-fix-01/, 'practice loads the updated lesson interface');
+assert.match(readFileSync(new URL('../legacy-pages/practice.html', import.meta.url), 'utf8'), /app\.js\?v=20261130-reset-all-progress-01/, 'practice loads the updated lesson interface');
 
 // Keep the existing refresh-reset and question navigation behaviour intact.
 assert.match(readFileSync(new URL('../public/account-bootstrap.js', import.meta.url), 'utf8'), /clearQuestionProgressOnReload/, 'a full browser refresh must clear all question states');
