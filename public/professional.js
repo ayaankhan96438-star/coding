@@ -39,8 +39,8 @@
   let lessonsPromise;
   const getLessons = () => {
     if (!lessonsPromise) {
-      lessonsPromise = fetch(new URL('./lessons.json', document.baseURI), { cache: 'no-store' })
-        .then((response) => { if (!response.ok) throw new Error(`Could not load lessons.json (${response.status}).`); return response.json(); })
+      lessonsPromise = fetch(new URL('./sql-course.json?v=20261130-21-lessons-02', document.baseURI), { cache: 'no-store' })
+        .then((response) => { if (!response.ok) throw new Error(`Could not load sql-course.json (${response.status}).`); return response.json(); })
         .then((items) => {
           if (!Array.isArray(items)) throw new Error('Lesson data is not in the expected format.');
           return items;
@@ -49,9 +49,9 @@
     return lessonsPromise;
   };
   const allQuestions = (lessons) => lessons.flatMap((lesson, lessonIndex) => lesson.questions.map((question, questionIndex) => ({
-    ...question, lessonIndex, questionIndex, lessonTitle: lesson.title, lessonSubtitle: lesson.subtitle
+    ...question, lessonIndex, questionIndex, lessonSlug: lesson.slug, lessonTitle: lesson.title, lessonSubtitle: lesson.subtitle
   })));
-  const questionUrl = (question) => `practice.html?lesson=${question.lessonIndex}&question=${encodeURIComponent(question.id)}`;
+  const questionUrl = (question) => `practice.html?lesson=${question.lessonIndex}&topic=${encodeURIComponent(question.lessonSlug)}&question=${encodeURIComponent(question.id)}`;
   const countSolved = (lessons, progress) => allQuestions(lessons).filter((q) => progress[q.id]?.status === 'solved').length;
   const freeQuestions = (lessons) => allQuestions(lessons).filter((q) => q.free);
 

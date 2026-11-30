@@ -1123,3 +1123,49 @@ body.dark-mode footer { color: #91a295; border-color: #2b3b30; }
 
 /* Hide the wording of locked Premium SQL questions in the separate solutions library. */
 .solution-card-locked .solution-card-heading p { filter: blur(3px); opacity: .58; user-select: none; }
+
+/* 21-lesson catalogue refresh: clear numbering, readable topic cards, responsive grid. */
+.catalog-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 16px;
+}
+.catalog-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 250px;
+  padding: 21px;
+  overflow: hidden;
+  border: 1px solid #e1e8f0;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff 0%, #fbfcff 100%);
+  box-shadow: 0 5px 18px rgba(25, 45, 72, .045);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.catalog-card::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, #4e83ca, #a9c9f1);
+  content: '';
+}
+.catalog-card:hover { transform: translateY(-3px); border-color: #c7d8ed; box-shadow: 0 13px 28px rgba(25, 56, 96, .09); }
+.catalog-card-top { align-items: center; color: #61758f; font-size: 10px; }
+.catalog-number { padding: 6px 9px; border: 1px solid #e0e9f6; border-radius: 999px; background: #f3f7fd; color: #3d6495; font-weight: 800; letter-spacing: .08em; }
+.catalog-status { color: #38764f; font-size: 10px; font-weight: 750; }
+.catalog-card h2 { margin: 17px 0 8px; color: #253850; font-size: 18px; line-height: 1.35; letter-spacing: -.02em; }
+.catalog-card p { min-height: 58px; color: #65748a; font-size: 12px; line-height: 1.6; }
+.catalog-progress { height: 5px; margin: 16px 0 14px; background: #edf1f6; }
+.catalog-progress span { background: linear-gradient(90deg, #447ec5, #80a9dc); }
+.catalog-card-bottom { margin-top: auto; align-items: center; }
+.catalog-card-bottom small { color: #77869a; font-size: 10px; }
+.catalog-card-bottom .page-button { border-radius: 9px; font-size: 11px; }
+@media (max-width: 1000px) { .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .catalog-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; } .catalog-card { min-height: 220px; padding: 19px; } }
+body.dark-mode .catalog-card { background: linear-gradient(145deg, #19251e 0%, #1d2b23 100%); border-color: #34473a; }
+body.dark-mode .catalog-card h2 { color: #e2eee3; }
+body.dark-mode .catalog-card p, body.dark-mode .catalog-card-bottom small { color: #a7b8aa; }
+body.dark-mode .catalog-number { background: #23372a; border-color: #3a5943; color: #b8d5bd; }

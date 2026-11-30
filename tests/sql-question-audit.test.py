@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LESSONS = json.loads((ROOT / 'public' / 'lessons.json').read_text(encoding='utf-8'))
 FILTERING_QUESTIONS = json.loads((ROOT / 'public' / 'filtering-questions.json').read_text(encoding='utf-8'))
+ACTIVE_COURSE = json.loads((ROOT / 'public' / 'sql-course.json').read_text(encoding='utf-8'))
 ALL_QUESTIONS = [question for lesson in LESSONS for question in lesson['questions']] + FILTERING_QUESTIONS
 QUESTIONS_BY_ID = {question['id']: question for question in ALL_QUESTIONS}
 DATABASE_SOURCE = (ROOT / 'public' / 'database.js').read_text(encoding='utf-8')
@@ -27,21 +28,27 @@ def canonical_result_sets(result_sets):
 
 
 class SqlQuestionAuditTests(unittest.TestCase):
-    def test_course_has_ten_lessons_with_ten_questions_each_and_three_filtering_topics(self):
-        self.assertEqual(len(LESSONS), 10)
+    def test_course_has_exactly_twenty_one_requested_lessons(self):
+        expected_titles = [
+            'SELECT Statement', 'WHERE Clause', 'AND, OR, NOT Operators', 'BETWEEN & IN',
+            'Text Comparisons (=, !=, <>)', 'LIKE Operator', 'ORDER BY', 'DISTINCT & LIMIT',
+            'COUNT(), SUM(), AVG()', 'MIN(), MAX()', 'GROUP BY', 'HAVING Clause',
+            'UPDATE Statement', 'DELETE Statement', 'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN',
+            'FULL JOIN', 'Subqueries', 'Window Functions', 'Common Table Expressions (CTE)'
+        ]
+        self.assertEqual(len(LESSONS), 10, 'the archived source lessons file remains unchanged')
         self.assertTrue(all(len(lesson['questions']) == 10 for lesson in LESSONS))
-        self.assertEqual(len(FILTERING_QUESTIONS), 24)
+        self.assertEqual(len(FILTERING_QUESTIONS), 24, 'the original filtering bank remains unchanged')
         self.assertEqual(len(ALL_QUESTIONS), 124)
-        app = (ROOT / 'public' / 'app.js').read_text(encoding='utf-8')
-        for slug in ('logical-operators', 'between-in-like', 'text-constraints'):
-            match = re.search("slug: '" + slug + r"'[^}]*?questionIds: \[([^]]+)\]", app)
-            self.assertIsNotNone(match, f'{slug} topic must have a question list')
-            ids = re.findall(r"'([^']+)'", match.group(1))
-            questions = [QUESTIONS_BY_ID.get(question_id) for question_id in ids]
-            self.assertEqual(len(questions), 10, f'{slug} must have ten questions')
-            self.assertTrue(all(questions), f'{slug} must reference existing questions')
-            self.assertEqual(sum(bool(q.get('free')) for q in questions), 5, f'{slug} must have five free questions')
-            self.assertEqual(sum(not bool(q.get('free')) for q in questions), 5, f'{slug} must have five premium questions')
+        self.assertEqual([lesson['title'] for lesson in ACTIVE_COURSE], expected_titles)
+        self.assertEqual(len(ACTIVE_COURSE), 21)
+        active_questions = [question for lesson in ACTIVE_COURSE for question in lesson['questions']]
+        self.assertEqual(len(active_questions), 210)
+        self.assertEqual(len({question['id'] for question in active_questions}), 210)
+        for lesson in ACTIVE_COURSE:
+            self.assertEqual(len(lesson['questions']), 10, lesson['title'])
+            self.assertEqual(sum(bool(question.get('free')) for question in lesson['questions']), 5, lesson['title'])
+            self.assertEqual(sum(not bool(question.get('free')) for question in lesson['questions']), 5, lesson['title'])
 
     def test_all_reference_solutions_execute(self):
         seen = set()

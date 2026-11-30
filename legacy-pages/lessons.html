@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbfcfe">
   <meta name="description" content="CodeBolt — learn, code and build.">
   <title>SQL Lessons · CodeBolt</title>
-  <link rel="stylesheet" href="style.css?v=20261124-sql-practice-bugfix-v3">
+  <link rel="stylesheet" href="style.css?v=20261130-21-lessons-01">
 <link rel="stylesheet" href="site-header.css?v=codebolt-minimal-v1">
 </head>
 <body data-page="lessons" data-track="sql">
@@ -15,7 +15,7 @@
 <div id="site-header"></div>
 <div id="load-error" class="load-error page-error" role="alert" hidden></div>
 <main class="page-shell">
-  <section class="page-hero compact-hero"><p class="eyebrow">THE LEARNING PATH</p><h1>Learn in <em>small steps.</em></h1><p class="lead">Choose any SQL lesson in any order, from basic SELECT queries to working with related tables. Only individual Premium questions remain locked.</p><div class="pills"><span>10 lessons</span><span>Open lessons in any order</span><span>Progress resets on refresh</span></div></section>
+  <section class="page-hero compact-hero"><p class="eyebrow">THE LEARNING PATH</p><h1>Learn in <em>small steps.</em></h1><p class="lead">Choose any SQL lesson in any order, from SELECT and filtering to aggregates, joins and advanced SQL. Only individual Premium questions remain locked.</p><div class="pills"><span>21 lessons</span><span>Open lessons in any order</span><span>Progress resets on refresh</span></div></section>
   <section class="page-section"><div class="section-heading"><p class="eyebrow">COURSE CONTENT</p><h2>All SQL lessons</h2><p>Open any lesson to see its questions, explanation link and SQL editor.</p></div><div id="lesson-catalog" class="catalog-grid"><p class="dashboard-loading">Loading your lessons…</p></div></section>
   <footer>CodeBolt · Lessons</footer>
 </main>
@@ -34,13 +34,13 @@
           }
         }, true);
         window.setTimeout(() => {
-          if (!window.CodeBoltStarted && !window.CodeBoltFailed) showBootError('CodeBolt did not start. Check that app.js and lessons.json are beside this page.');
+          if (!window.CodeBoltStarted && !window.CodeBoltFailed) showBootError('CodeBolt did not start. Check that app.js and sql-course.json are in the public folder.');
         }, 8000);
       }
     })();
   </script>
   <script src="site-header.js?v=codebolt-minimal-v1"></script><script src="account-bootstrap.js?v=next-session-progress-reset-01"></script>
-  <script src="professional.js?v=20261123-unified-header-02"></script>
-  <script type="module" src="app.js?v=20261124-course-navigation-any-order-02"></script>
+  <script src="professional.js?v=20261130-21-lessons-02"></script>
+  <script type="module" src="app.js?v=20261130-21-lessons-01"></script>
 </body>
 </html>

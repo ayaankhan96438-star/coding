@@ -21,7 +21,6 @@ const LEVELS = [
   { level: 6, name: 'SQL Master', minXP: 1000 }
 ];
 let lessons = [];
-let filteringQuestions = [];
 let currentLessonIndex = 0;
 let currentQuestionId = null;
 let db = null;
@@ -219,7 +218,7 @@ function renderDashboard() {
       <article class="dashboard-stat stat-xp"><span>TOTAL EXPERIENCE</span><strong>${gamificationData.xp.toLocaleString('en-IN')}<small> XP</small></strong><small>+${XP_PER_QUESTION} XP for each new solved question</small></article>
       <article class="dashboard-stat stat-streak"><span>DAILY STREAK</span><strong>${gamificationData.streak}<small> day${gamificationData.streak === 1 ? '' : 's'}</small></strong><small>Best streak: ${gamificationData.bestStreak} day${gamificationData.bestStreak === 1 ? '' : 's'}</small></article>
       <article class="dashboard-stat stat-current"><span>CURRENT LESSON</span><strong class="current-lesson-name">${escapeHtml(currentLessonTitle)}</strong><small>Your most recently opened lesson</small></article>
-      <article class="dashboard-stat stat-lessons"><span>LESSONS STARTED</span><strong>${stats.lessonsStarted}<small> / 10</small></strong><small>${stats.freeLessonsCompleted} lessons with all free questions solved</small></article>
+      <article class="dashboard-stat stat-lessons"><span>LESSONS STARTED</span><strong>${stats.lessonsStarted}<small> / ${lessons.length}</small></strong><small>${stats.freeLessonsCompleted} lessons with all free questions solved</small></article>
     `;
   }
 
@@ -269,7 +268,7 @@ function renderLessonsCatalog() {
         <h2>${escapeHtml(lesson.title)}</h2>
         <p>${escapeHtml(lesson.subtitle)}</p>
         <div class="catalog-progress"><span style="width:${percent}%"></span></div>
-        <div class="catalog-card-bottom"><small>${available} free · ${lessonQuestions.length - available} premium locked</small><a class="page-button" href="practice.html?lesson=${index}">Open lesson <span aria-hidden="true">→</span></a></div>
+        <div class="catalog-card-bottom"><small>${available} free · ${lessonQuestions.length - available} premium locked</small><a class="page-button" href="practice.html?lesson=${index}&topic=${encodeURIComponent(SQL_TOPICS[index].slug)}">Open lesson <span aria-hidden="true">→</span></a></div>
       </article>
     `;
   }).join('');
@@ -358,20 +357,11 @@ function getQuestionById(id) {
       return { question: lessons[lessonIndex].questions[questionIndex], lessonIndex, questionIndex };
     }
   }
-  const filteringQuestionIndex = filteringQuestions.findIndex((question) => question.id === id);
-  if (filteringQuestionIndex !== -1) {
-    return {
-      question: filteringQuestions[filteringQuestionIndex],
-      lessonIndex: 4,
-      questionIndex: lessons[4].questions.length + filteringQuestionIndex
-    };
-  }
   return null;
 }
 
 function getLessonQuestions(lessonIndex) {
-  const baseQuestions = lessons[lessonIndex]?.questions || [];
-  return lessonIndex === 4 ? [...baseQuestions, ...filteringQuestions] : baseQuestions;
+  return lessons[lessonIndex]?.questions || [];
 }
 
 function getAllCourseQuestions() {
@@ -627,60 +617,14 @@ function renderQuestionList() {
   premiumRoot.innerHTML = premiumQuestions.map((question, index) => renderTask(question, freeQuestions.length + index, true)).join('') || '<p class="task-empty">No premium tasks in this topic.</p>';
 }
 
-const SQL_TOPIC_GROUPS = [
-  { title: 'Foundation · Basic SQL Queries', topics: [
-    { slug: 'select-statement', title: 'SELECT Statement', lessonIndex: 0, description: 'SELECT reads information from a table. Choose the columns you need after SELECT and identify the source table with FROM. The first lesson uses a simple school table with student names, teachers, marks and classes.', example: 'SELECT student, teacher\nFROM school;' },
-    { slug: 'where-clause', title: 'WHERE Clause', lessonIndex: 1, description: 'WHERE keeps only the students whose marks, teacher or class match the condition you choose.', example: 'SELECT student, marks\nFROM school\nWHERE marks > 80;' },
-    { slug: 'like-operator', title: 'LIKE Operator', lessonIndex: 4, questionIds: ['l4-text-q4', 'l4-text-q5', 'l4-text-q6', 'l4-text-q7'], description: 'Use LIKE and NOT LIKE inside WHERE to find text that matches a pattern. The % wildcard matches any number of characters and _ matches exactly one character.', example: "SELECT student\nFROM school\nWHERE student LIKE 'A%';" },
-    { slug: 'order-by', title: 'ORDER BY', lessonIndex: 2, description: 'ORDER BY puts student results in a clear order. Use ASC for lowest-to-highest marks or A to Z, and DESC for highest-to-lowest.', example: 'SELECT student, marks\nFROM school\nORDER BY marks DESC;' },
-    { slug: 'distinct-limit', title: 'DISTINCT & LIMIT', lessonIndex: 3, description: 'DISTINCT shows each teacher or class only once. LIMIT controls how many result rows are displayed.', example: 'SELECT DISTINCT teacher\nFROM school\nLIMIT 5;' }
-  ]},
-  { title: 'Foundation · Database & Table Basics (DDL)', topics: [
-    { slug: 'creating-databases', title: 'Creating Databases', lessonIndex: 9, description: 'CREATE DATABASE creates a new database in systems that support it. SQLite uses a database file, so database creation is handled when that file is opened.', example: 'CREATE TABLE departments (\n  id INTEGER PRIMARY KEY,\n  name TEXT NOT NULL\n);' },
-    { slug: 'creating-tables', title: 'Creating Tables', lessonIndex: 9, description: 'CREATE TABLE defines a new table and its columns. Each column has a name and a data type.', example: 'CREATE TABLE books (\n  id INTEGER PRIMARY KEY,\n  title TEXT NOT NULL\n);' },
-    { slug: 'data-types', title: 'Data Types in SQL', lessonIndex: 9, description: 'Data types describe the kind of value a column stores, such as integers, text, decimal numbers or dates.', example: 'CREATE TABLE products (\n  id INTEGER,\n  name TEXT,\n  price REAL\n);' },
-    { slug: 'constraints', title: 'Constraints', lessonIndex: 9, description: 'Constraints protect data quality. Common examples include PRIMARY KEY, NOT NULL, UNIQUE, CHECK and FOREIGN KEY.', example: 'CREATE TABLE users (\n  id INTEGER PRIMARY KEY,\n  email TEXT UNIQUE NOT NULL\n);' }
-  ]},
-  { title: 'Foundation · Data Manipulation (DML)', topics: [
-    { slug: 'insert-into', title: 'INSERT INTO', lessonIndex: 8, description: 'INSERT INTO adds rows to a table. List the columns, then provide values in the same order.', example: "INSERT INTO students (name, age, city)\nVALUES ('Asha', 21, 'Delhi');" },
-    { slug: 'update-statement', title: 'UPDATE Statement', lessonIndex: 8, description: 'UPDATE changes values in existing rows. Use WHERE to target the rows you intend to change.', example: "UPDATE students\nSET city = 'Jaipur'\nWHERE id = 1;" },
-    { slug: 'delete-statement', title: 'DELETE Statement', lessonIndex: 8, description: 'DELETE removes selected rows. Without a WHERE clause, every row in the table may be removed.', example: 'DELETE FROM students\nWHERE id = 3;' },
-    { slug: 'truncate-delete', title: 'TRUNCATE vs DELETE', lessonIndex: 8, description: 'DELETE can remove selected rows and supports WHERE. TRUNCATE removes all rows in systems that implement it; SQLite does not support TRUNCATE TABLE.', example: 'DELETE FROM students;' }
-  ]},
-  { title: 'Foundation · Filtering & Conditions', topics: [
-    { slug: 'logical-operators', title: 'AND, OR, NOT Operators', lessonIndex: 4, questionIds: ['l4-text-q10', 'l4-logical-q2', 'l4-logical-q3', 'l4-logical-q4', 'l4-logical-q5', 'l4-logical-q6', 'l4-logical-q7', 'l4-logical-q8', 'l4-logical-q9', 'l4-logical-q10'], description: 'AND requires every condition to be true, OR accepts either condition, and NOT reverses a condition.', example: 'SELECT student, marks FROM school\nWHERE marks > 80 AND class = 5;' },
-    { slug: 'between-in-like', title: 'BETWEEN & IN', lessonIndex: 4, questionIds: ['l4-text-q8', 'l4-text-q9', 'l4-range-q3', 'l4-range-q4', 'l4-range-q5', 'l4-range-q6', 'l4-range-q7', 'l4-range-q8', 'l4-range-q9', 'l4-range-q10'], description: 'BETWEEN checks whether a value falls inside a range. IN and NOT IN check whether a value belongs to a list.', example: "SELECT student, marks FROM school\nWHERE marks BETWEEN 70 AND 90;" },
-    { slug: 'text-constraints', title: 'Text Comparisons (=, !=, <>)', lessonIndex: 4, questionIds: ['l4-text-q1', 'l4-text-q2', 'l4-text-q3', 'l4-compare-q4', 'l4-compare-q5', 'l4-compare-q6', 'l4-compare-q7', 'l4-compare-q8', 'l4-compare-q9', 'l4-compare-q10'], description: 'Compare text values exactly with =, or find values that are different with != and <>. These comparisons are case-sensitive by default in this SQLite lesson.', example: "SELECT student, teacher FROM school\nWHERE teacher = 'Neha';" }
-  ]},
-  { title: 'Intermediate & Advanced · Aggregate Functions', topics: [
-    { slug: 'count-sum-avg', title: 'COUNT(), SUM(), AVG()', lessonIndex: 6, description: 'COUNT counts rows or values, SUM adds numeric values, and AVG calculates their average.', example: 'SELECT COUNT(*) AS students,\n       SUM(age) AS total_age,\n       AVG(age) AS average_age\nFROM students;' },
-    { slug: 'min-max', title: 'MIN(), MAX()', lessonIndex: 6, description: 'MIN returns the smallest value and MAX returns the largest value in a column.', example: 'SELECT MIN(age) AS youngest,\n       MAX(age) AS oldest\nFROM students;' },
-    { slug: 'group-by', title: 'GROUP BY', lessonIndex: 7, description: 'GROUP BY collects rows that share the same value so aggregate functions can return one summary per group.', example: 'SELECT city, COUNT(*) AS student_count\nFROM students\nGROUP BY city;' },
-    { slug: 'having-clause', title: 'HAVING Clause', lessonIndex: 7, description: 'HAVING filters groups after GROUP BY. WHERE filters individual rows before grouping.', example: 'SELECT city, COUNT(*) AS student_count\nFROM students\nGROUP BY city\nHAVING COUNT(*) > 1;' }
-  ]},
-  { title: 'Intermediate & Advanced · Joins', topics: [
-    { slug: 'inner-join', title: 'INNER JOIN', lessonIndex: 5, description: 'INNER JOIN returns rows where the join condition matches in both tables.', example: 'SELECT students.name, enrollments.status\nFROM students\nINNER JOIN enrollments\n  ON students.id = enrollments.student_id;' },
-    { slug: 'left-join', title: 'LEFT JOIN', lessonIndex: 5, description: 'LEFT JOIN keeps every row from the left table and adds matching values from the right table. Unmatched right-side values become NULL.', example: 'SELECT students.name, enrollments.status\nFROM students\nLEFT JOIN enrollments\n  ON students.id = enrollments.student_id;' },
-    { slug: 'right-join', title: 'RIGHT JOIN', lessonIndex: 5, description: 'RIGHT JOIN keeps every row from the right table and includes matching rows from the left table. SQLite versions before 3.39 do not support RIGHT JOIN.', example: 'SELECT students.name, enrollments.status\nFROM enrollments\nLEFT JOIN students\n  ON students.id = enrollments.student_id;' },
-    { slug: 'full-join', title: 'FULL JOIN', lessonIndex: 5, description: 'FULL OUTER JOIN keeps matched rows and unmatched rows from both tables. It can be emulated in older SQLite versions with a UNION of left joins.', example: 'SELECT students.name, enrollments.status\nFROM students\nFULL OUTER JOIN enrollments\n  ON students.id = enrollments.student_id;' }
-  ]},
-  { title: 'Advanced SQL', topics: [
-    { slug: 'subqueries', title: 'Subqueries', lessonIndex: 7, description: 'A subquery is a query nested inside another query. It can provide a value or a set of rows for the outer query.', example: 'SELECT name FROM students\nWHERE age > (SELECT AVG(age) FROM students);' },
-    { slug: 'window-functions', title: 'Window Functions', lessonIndex: 6, description: 'Window functions calculate values across related rows without collapsing them into one row per group.', example: 'SELECT name, city, age,\n       AVG(age) OVER (PARTITION BY city) AS city_avg\nFROM students;' },
-    { slug: 'ctes', title: 'Common Table Expressions (CTE)', lessonIndex: 7, description: 'A CTE gives a named result to a query using WITH. It can make multi-step SQL easier to read.', example: 'WITH city_counts AS (\n  SELECT city, COUNT(*) AS total\n  FROM students GROUP BY city\n)\nSELECT * FROM city_counts;' },
-    { slug: 'optimization', title: 'Optimization', lessonIndex: 4, description: 'Query optimization starts with selecting only needed columns, filtering early, checking query plans and adding useful indexes.', example: 'CREATE INDEX idx_students_city\nON students(city);' },
-    { slug: 'import-export', title: 'Import/Export of files', lessonIndex: 9, description: 'Database tools commonly import CSV files into tables and export query results for analysis. The exact command depends on the database system and client.', example: '.mode csv\n.import students.csv students' }
-  ]}
-];
+let SQL_TOPIC_GROUPS = [];
+let SQL_TOPICS = [];
+let TOPIC_BY_SLUG = Object.create(null);
 
-const SQL_TOPICS = SQL_TOPIC_GROUPS.flatMap((group) => group.topics);
-const TOPIC_BY_SLUG = Object.fromEntries(SQL_TOPICS.map((topic) => [topic.slug, topic]));
 
 function getQuestionsForTopic(topic = TOPIC_BY_SLUG[currentTopicSlug], fallbackLessonIndex = currentLessonIndex) {
-  if (Array.isArray(topic?.questionIds)) {
-    return topic.questionIds.map((id) => getQuestionById(id)?.question).filter(Boolean);
-  }
-  return lessons[fallbackLessonIndex]?.questions || [];
+  const lessonIndex = Number.isInteger(topic?.lessonIndex) ? topic.lessonIndex : fallbackLessonIndex;
+  return lessons[lessonIndex]?.questions || [];
 }
 
 function getActiveTopicQuestions() {
@@ -699,57 +643,36 @@ function getActiveFreeTaskSolvedCount() {
   return getActiveFreeQuestions().filter((question) => getQuestionProgress(question.id).status === 'solved').length;
 }
 function getDefaultTopicForLesson(index) {
-  if (index === 4 && TOPIC_BY_SLUG['logical-operators']) return TOPIC_BY_SLUG['logical-operators'];
-  if (index === 9 && TOPIC_BY_SLUG['creating-tables']) return TOPIC_BY_SLUG['creating-tables'];
-  return SQL_TOPICS.find((topic) => topic.lessonIndex === index) || SQL_TOPICS[0];
+  return SQL_TOPICS[index] || SQL_TOPICS[0];
 }
 
 function getTopicSlugForQuestion(questionId, lessonIndex) {
-  const explicitlyMappedTopic = SQL_TOPICS.find((topic) =>
-    topic.lessonIndex === lessonIndex && Array.isArray(topic.questionIds) && topic.questionIds.includes(questionId)
-  );
-  if (explicitlyMappedTopic) return explicitlyMappedTopic.slug;
-
-  const activeTopic = TOPIC_BY_SLUG[currentTopicSlug];
-  if (activeTopic?.lessonIndex === lessonIndex && !Array.isArray(activeTopic.questionIds)) {
-    return activeTopic.slug;
-  }
-  return getDefaultTopicForLesson(lessonIndex).slug;
+  const topic = SQL_TOPICS.find((entry) => entry.lessonIndex === lessonIndex && entry.questionIds.includes(questionId));
+  return topic?.slug || getDefaultTopicForLesson(lessonIndex).slug;
 }
 
 function renderInteractiveTutorial() {
   const root = $('#interactive-topics');
   if (!root || !lessons.length) return;
-  const safeGroupIndex = Math.max(0, Math.min(SQL_TOPIC_GROUPS.length - 1, activeTutorialGroupIndex));
-  activeTutorialGroupIndex = safeGroupIndex;
-  const group = SQL_TOPIC_GROUPS[safeGroupIndex];
+  const lessonCards = SQL_TOPICS.map((topic, index) => {
+    const questions = getQuestionsForTopic(topic);
+    const freeCount = questions.filter((question) => isUnlocked(question)).length;
+    const solved = questions.filter((question) => isUnlocked(question) && getQuestionProgress(question.id).status === 'solved').length;
+    const selected = currentTopicSlug === topic.slug;
+    return `<button type="button" class="tutorial-topic-option ${selected ? 'active' : ''}" data-action="open-topic" data-topic-slug="${topic.slug}" aria-current="${selected ? 'page' : 'false'}">
+      <span class="tutorial-topic-number">${String(index + 1).padStart(2, '0')}</span>
+      <span class="tutorial-topic-copy"><strong>${escapeHtml(topic.title)}</strong><small>${freeCount} free · 5 premium · ${solved}/${freeCount} free solved</small></span>
+      <span class="tutorial-topic-arrow" aria-hidden="true">→</span>
+    </button>`;
+  }).join('');
   root.innerHTML = `
     <div class="tutorial-menu-head">
-      <div><span class="tutorial-menu-eyebrow">ALL LESSONS</span><strong>Lessons</strong></div>
+      <div><span class="tutorial-menu-eyebrow">SQL LEARNING PATH</span><strong>All 21 Lessons</strong></div>
+      <span class="tutorial-menu-count">21 TOPICS</span>
       <button type="button" class="tutorial-close" data-action="close-tutorial" aria-label="Close lessons">×</button>
     </div>
-    <div class="tutorial-menu-layout">
-      <div class="tutorial-section-list" role="list" aria-label="Lesson sections">
-        ${SQL_TOPIC_GROUPS.map((item, index) => `
-          <button type="button" class="tutorial-section-option ${index === safeGroupIndex ? 'active' : ''}" data-action="select-tutorial-section" data-group-index="${index}" aria-pressed="${index === safeGroupIndex}">
-            <span class="tutorial-section-number">${String(index + 1).padStart(2, '0')}</span>
-            <span>${escapeHtml(item.title)}</span>
-            <span class="tutorial-section-chevron" aria-hidden="true">›</span>
-          </button>`).join('')}
-      </div>
-      <section class="tutorial-topic-panel" aria-label="Topics in selected section">
-        <div class="tutorial-topic-heading"><span>SECTION ${String(safeGroupIndex + 1).padStart(2, '0')}</span><h2>${escapeHtml(group.title)}</h2></div>
-        <div class="tutorial-topic-options">
-          ${group.topics.map((topic, index) => {
-            const selected = currentTopicSlug === topic.slug;
-            return `<button type="button" class="tutorial-topic-option ${selected ? 'active' : ''}" data-action="open-topic" data-topic-slug="${topic.slug}" aria-current="${selected ? 'page' : 'false'}">
-              <span class="tutorial-topic-number">${String(index + 1).padStart(2, '0')}</span>
-              <span>${escapeHtml(topic.title)}</span>
-              <span aria-hidden="true">›</span>
-            </button>`;
-          }).join('')}
-        </div>
-      </section>
+    <div class="tutorial-topic-panel" aria-label="All SQL lessons">
+      <div class="tutorial-topic-options">${lessonCards}</div>
     </div>`;
 }
 
@@ -765,8 +688,8 @@ function setTutorialMenuOpen(isOpen) {
   root.hidden = !isOpen;
   trigger.setAttribute('aria-expanded', String(isOpen));
   if (isOpen) {
-    const activeSection = $('.tutorial-section-option.active', root) || $('.tutorial-section-option', root);
-    activeSection?.focus({ preventScroll: true });
+    const activeTopic = $('.tutorial-topic-option.active', root) || $('.tutorial-topic-option', root);
+    activeTopic?.focus({ preventScroll: true });
   }
 }
 
@@ -777,19 +700,6 @@ const tutorialMenuRoot = $('#interactive-topics');
 tutorialMenuRoot?.addEventListener('click', (event) => {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
-
-  const sectionButton = target.closest('.tutorial-section-option');
-  if (sectionButton && tutorialMenuRoot.contains(sectionButton)) {
-    event.preventDefault();
-    event.stopPropagation();
-    const nextIndex = Number.parseInt(sectionButton.dataset.groupIndex || '', 10);
-    if (Number.isInteger(nextIndex) && nextIndex >= 0 && nextIndex < SQL_TOPIC_GROUPS.length) {
-      activeTutorialGroupIndex = nextIndex;
-      renderInteractiveTutorial();
-      $('.tutorial-section-option.active', tutorialMenuRoot)?.focus({ preventScroll: true });
-    }
-    return;
-  }
 
   const topicButton = target.closest('.tutorial-topic-option');
   if (topicButton && tutorialMenuRoot.contains(topicButton)) {
@@ -964,15 +874,14 @@ function getLessonDisplayTitle(index, item) {
 
 function renderLessonReading(item, index) {
   const topic = TOPIC_BY_SLUG[currentTopicSlug] || getDefaultTopicForLesson(index);
-  const basicTopicIndex = SQL_TOPIC_GROUPS[0].topics.findIndex((entry) => entry.slug === topic.slug);
-  const displayedLessonNumber = basicTopicIndex >= 0 ? basicTopicIndex + 1 : index + 1;
+  const displayedLessonNumber = index + 1;
   if (topic.slug === 'like-operator') {
     return `
       <section class="lesson-reading">
         <article class="reading-column">
           <header class="lesson-heading">
-            <p class="lesson-kicker">FOUNDATION · BASIC SQL QUERIES</p>
-            <h1>SQL Lesson 3: Queries with text patterns</h1>
+            <p class="lesson-kicker">LESSON ${String(displayedLessonNumber).padStart(2, '0')} / ${lessons.length}</p>
+            <h1>LIKE Operator</h1>
           </header>
           <p>Use <b>LIKE</b> and <b>NOT LIKE</b> inside a <b>WHERE</b> clause to search text. Unlike an exact comparison, LIKE can match a pattern instead of one complete word.</p>
           <section class="reading-section">
@@ -1008,15 +917,15 @@ WHERE student LIKE '%AT%';</code></pre></div>
       </section>
     `;
   }
-  if (topic.slug === 'between-in-like') {
+  if (topic.slug === 'between-in') {
     return `
       <section class="lesson-reading">
         <article class="reading-column">
           <header class="lesson-heading">
-            <p class="lesson-kicker">FOUNDATION · FILTERING &amp; CONDITIONS</p>
-            <h1>BETWEEN and IN</h1>
+            <p class="lesson-kicker">LESSON ${String(displayedLessonNumber).padStart(2, '0')} / ${lessons.length}</p>
+            <h1>BETWEEN &amp; IN</h1>
           </header>
-          <p>Keep these two filtering tools in this section. BETWEEN checks a range, while IN and NOT IN check a list of possible values.</p>
+          <p>BETWEEN checks a range, while IN and NOT IN check a list of possible values.</p>
           <section class="reading-section">
             <h2>Range and list operators</h2>
             <div class="operator-table-scroll" role="region" aria-label="SQL BETWEEN and IN operators" tabindex="0">
@@ -1043,15 +952,15 @@ WHERE teacher IN ('Neha', 'Ravi');</code></pre></div>
       </section>
     `;
   }
-  if (topic.slug === 'text-constraints') {
+  if (topic.slug === 'text-comparisons') {
     return `
       <section class="lesson-reading">
         <article class="reading-column">
           <header class="lesson-heading">
-            <p class="lesson-kicker">FOUNDATION · FILTERING &amp; CONDITIONS</p>
-            <h1>Text comparisons</h1>
+            <p class="lesson-kicker">LESSON ${String(displayedLessonNumber).padStart(2, '0')} / ${lessons.length}</p>
+            <h1>Text Comparisons (=, !=, &lt;&gt;)</h1>
           </header>
-          <p>When a column contains text, use these operators in WHERE to compare a complete text value. LIKE pattern matching is taught separately in Foundation · Basic SQL Queries.</p>
+          <p>When a column contains text, use these operators in WHERE to compare a complete text value. LIKE pattern matching is taught separately in the LIKE Operator lesson.</p>
           <section class="reading-section">
             <h2>Exact text comparison operators</h2>
             <div class="operator-table-scroll" role="region" aria-label="SQL exact text comparison operators" tabindex="0">
@@ -1682,7 +1591,7 @@ function scheduleAutoAdvance(questionId) {
   const selection = getQuestionById(questionId);
   if (!selection) return;
 
-  // Search all 100 questions in canonical lesson order, not only the current
+  // Search every active SQL question in canonical lesson order, not only the current
   // topic. This keeps automatic progression working when a topic ends or when
   // the learner has solved questions out of order. Premium questions are skipped.
   const allCourseQuestions = getAllCourseQuestions();
@@ -1903,11 +1812,7 @@ async function start() {
   // Fetch lesson data while Firebase restores the learner's account in parallel.
   const lessonsController = new AbortController();
   const lessonsTimeoutId = window.setTimeout(() => lessonsController.abort(), 15000);
-  const lessonsRequest = fetch(new URL('./lessons.json?v=20261125-lessons-10x10-01', document.baseURI), {
-    cache: 'default',
-    signal: lessonsController.signal
-  }).catch((error) => ({ requestError: error }));
-  const filteringQuestionsRequest = fetch(new URL('./filtering-questions.json?v=20261125-filtering-bank-01', document.baseURI), {
+  const lessonsRequest = fetch(new URL('./sql-course.json?v=20261130-21-lessons-02', document.baseURI), {
     cache: 'default',
     signal: lessonsController.signal
   }).catch((error) => ({ requestError: error }));
@@ -1950,39 +1855,56 @@ async function start() {
     loadQuestionDrafts();
     let response;
     try {
-      const [result, filteringResult] = await Promise.all([lessonsRequest, filteringQuestionsRequest]);
+      const result = await lessonsRequest;
       if (result?.requestError) throw result.requestError;
-      if (filteringResult?.requestError) throw filteringResult.requestError;
       response = result;
-      if (!filteringResult.ok) throw new Error(`Could not load filtering-questions.json (HTTP ${filteringResult.status}). Make sure the complete Codeora ZIP was extracted into one folder.`);
-      filteringQuestions = await filteringResult.json();
-      if (!Array.isArray(filteringQuestions) || filteringQuestions.length !== 24 || filteringQuestions.some((question) => !question || typeof question.id !== 'string')) {
-        throw new Error('filtering-questions.json must contain the 24 additional Filtering & Conditions questions. Re-extract the complete Codeora ZIP into one folder.');
-      }
     } catch (error) {
       if (error.name === 'AbortError') {
-        throw new Error('Loading course data timed out after 15 seconds. Check that the local server is running and that lessons.json and filtering-questions.json are both in the public folder.');
+        throw new Error('Loading course data timed out after 15 seconds. Check that the local server is running and sql-course.json is in the public folder.');
       }
       throw new Error(`Could not load course data: ${error.message}. Open Codeora through its local web server, not by double-clicking index.html.`);
     } finally {
       window.clearTimeout(lessonsTimeoutId);
     }
 
-    if (!response.ok) throw new Error(`Could not load lessons.json (HTTP ${response.status}). Make sure lessons.json is beside index.html.`);
+    if (!response.ok) throw new Error(`Could not load sql-course.json (HTTP ${response.status}). Make sure sql-course.json is in the public folder.`);
+    let activeCourse;
     try {
-      lessons = await response.json();
+      activeCourse = await response.json();
     } catch (error) {
-      throw new Error(`lessons.json was returned but could not be parsed as JSON: ${error.message}`);
+      throw new Error(`sql-course.json was returned but could not be parsed as JSON: ${error.message}`);
     }
-    if (!Array.isArray(lessons) || lessons.length !== 10 || lessons.some((item) => !Array.isArray(item.questions) || item.questions.length !== 10)) {
-      throw new Error('lessons.json must contain exactly 10 lessons with 10 questions each. Re-extract the complete Codeora ZIP into one folder.');
+    if (!Array.isArray(activeCourse) || activeCourse.length !== 21
+      || activeCourse.some((lesson) => !lesson || typeof lesson.slug !== 'string' || !Array.isArray(lesson.questions) || lesson.questions.length !== 10)) {
+      throw new Error('sql-course.json must contain exactly 21 lessons with 10 questions each. Re-extract the complete Codeora ZIP into one folder.');
     }
-    const baseQuestionIds = new Set(lessons.flatMap((lesson) => lesson.questions.map((question) => question.id)));
-    const additionalQuestionIds = filteringQuestions.map((question) => question.id);
-    if (filteringQuestions.some((question) => baseQuestionIds.has(question.id) || typeof question.free !== 'boolean' || typeof question.text !== 'string' || typeof question.solution !== 'string')
-      || new Set(additionalQuestionIds).size !== filteringQuestions.length) {
-      throw new Error('filtering-questions.json contains duplicate or invalid question records. Re-extract the complete Codeora ZIP into one folder.');
+    const allActiveQuestions = activeCourse.flatMap((lesson) => lesson.questions);
+    const activeQuestionIds = allActiveQuestions.map((question) => question.id);
+    if (allActiveQuestions.some((question) => !question || typeof question.id !== 'string' || typeof question.text !== 'string' || typeof question.solution !== 'string' || typeof question.free !== 'boolean')
+      || new Set(activeQuestionIds).size !== 210
+      || activeCourse.some((lesson) => lesson.questions.filter((question) => question.free).length !== 5)) {
+      throw new Error('The active course must contain 210 unique, valid questions with five free and five Premium questions per lesson.');
     }
+    lessons = activeCourse.map((lesson) => ({
+      id: lesson.slug,
+      slug: lesson.slug,
+      title: lesson.title,
+      subtitle: lesson.subtitle || lesson.description,
+      concept: lesson.concept || lesson.description,
+      description: lesson.description,
+      example: lesson.example,
+      questions: lesson.questions
+    }));
+    SQL_TOPICS = lessons.map((lesson, lessonIndex) => ({
+      slug: lesson.slug,
+      title: lesson.title,
+      description: lesson.description,
+      example: lesson.example,
+      questionIds: lesson.questions.map((question) => question.id),
+      lessonIndex
+    }));
+    SQL_TOPIC_GROUPS = [{ title: 'SQL Course · 21 Lessons', topics: SQL_TOPICS }];
+    TOPIC_BY_SLUG = Object.fromEntries(SQL_TOPICS.map((topic) => [topic.slug, topic]));
 
     initializeProgressRecords();
     syncHistoricalXP();
@@ -2074,7 +1996,6 @@ document.addEventListener('click', (event) => {
   const action = control.dataset.action;
   if (action === 'toggle-tutorial') { event.preventDefault(); setTutorialMenuOpen($('#interactive-topics')?.hidden !== false); }
   else if (action === 'close-tutorial') { event.preventDefault(); setTutorialMenuOpen(false); $('#tutorial-toggle')?.focus(); }
-  else if (action === 'select-tutorial-section') { event.preventDefault(); activeTutorialGroupIndex = Number(control.dataset.groupIndex) || 0; renderInteractiveTutorial(); $('.tutorial-section-option.active')?.focus({ preventScroll: true }); }
   else if (action === 'show-task-solution') { event.preventDefault(); toggleSolution(); }
   else if (action === 'finish-lesson') finishCurrentLesson();
   else if (action === 'open-lesson') { event.preventDefault(); openLesson(Number(control.dataset.lessonIndex)); }
