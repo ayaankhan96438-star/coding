@@ -3,8 +3,9 @@ import { clearQuestionProgressForReload } from './progress-state.mjs?v=20261125-
 
 const FIREBASE_VERSION = '13.4.0';
 const CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
-const FIREBASE_MODULE_TIMEOUT_MS = 4500;
-const FIREBASE_AUTH_TIMEOUT_MS = 4500;
+const FIREBASE_MODULE_TIMEOUT_MS = 3000;
+const FIREBASE_AUTH_TIMEOUT_MS = 3000;
+const FIREBASE_DATA_TIMEOUT_MS = 3000;
 
 function withTimeout(promise, timeoutMs, message) {
   let timeoutId;
@@ -33,6 +34,7 @@ let initializationPromise = null;
 let confirmationResult = null;
 let recaptchaVerifier = null;
 let cloudWriteQueue = Promise.resolve();
+let cloudHydratedUserId = null;
 
 const emptySnapshot = () => ({ progress: {}, gamification: {}, selectedQuestionId: '', bookmarks: [], profile: {} });
 const parseJson = (value, fallback) => {
@@ -134,7 +136,11 @@ async function writeCloudSnapshot(uid, snapshot) {
 
 async function hydrateUserData(user) {
   const uid = user.uid;
-  const remote = await readCloudSnapshot(uid);
+  const remote = await withTimeout(
+    readCloudSnapshot(uid),
+    FIREBASE_DATA_TIMEOUT_MS,
+    'Firebase progress took too long to load. CodeBolt will continue with local data.'
+  );
   let snapshot;
   if (remote) {
     snapshot = {
@@ -153,11 +159,16 @@ async function hydrateUserData(user) {
       snapshot = readLocalSnapshot();
       localStorage.setItem(GUEST_MIGRATED_KEY, '1');
     } else snapshot = emptySnapshot();
-    await writeCloudSnapshot(uid, snapshot);
+    await withTimeout(
+      writeCloudSnapshot(uid, snapshot),
+      FIREBASE_DATA_TIMEOUT_MS,
+      'Firebase account setup took too long. CodeBolt will continue with local data.'
+    );
   }
   writeLocalSnapshot(snapshot);
   cacheSnapshot(uid, snapshot);
   accountUser = user;
+  cloudHydratedUserId = uid;
   return snapshot;
 }
 
@@ -175,6 +186,7 @@ export async function initializeAccount() {
     );
     const user = await waitForInitialAuthState(ready.auth, ready.authModule.onAuthStateChanged);
     accountUser = user;
+    cloudHydratedUserId = null;
     let dataError = null;
     if (user) {
       try { await hydrateUserData(user); }
@@ -210,16 +222,14 @@ export async function clearQuestionProgressOnReload() {
   }
   if (accountUser) {
     cacheSnapshot(accountUser.uid, snapshot);
-    if (services) {
-      // Queue the reset after any pending account save so an older snapshot
-      // cannot overwrite the freshly-cleared question progress.
+    if (services && cloudHydratedUserId === accountUser.uid) {
+      // Queue the reset after prior saves, but never hold page startup hostage
+      // while Firestore is offline or slow. The local reset is already complete.
       const write = () => writeCloudSnapshot(accountUser.uid, snapshot);
       cloudWriteQueue = cloudWriteQueue.then(write, write);
-      try {
-        await cloudWriteQueue;
-      } catch (error) {
+      void cloudWriteQueue.catch((error) => {
         console.warn('Question progress was cleared locally, but cloud reset failed.', error);
-      }
+      });
     }
   }
   return snapshot;
@@ -230,6 +240,9 @@ export async function saveAccountState() {
   const uid = accountUser.uid;
   const snapshot = readLocalSnapshot();
   cacheSnapshot(uid, snapshot);
+  // Do not overwrite a learner's cloud record with partial local data when
+  // the initial Firestore read timed out. Local caching remains available.
+  if (cloudHydratedUserId !== uid) return false;
   const write = () => writeCloudSnapshot(uid, snapshot);
   cloudWriteQueue = cloudWriteQueue.then(write, write);
   try {
@@ -252,6 +265,7 @@ export async function signInWithProvider(providerName) {
   if (providerName === 'google') provider.setCustomParameters({ prompt: 'select_account' });
   const result = await ready.authModule.signInWithPopup(ready.auth, provider);
   accountUser = result.user;
+  cloudHydratedUserId = null;
   initialized = false;
   return result.user;
 }
@@ -263,6 +277,7 @@ export async function signInWithEmail(email, password, createAccount = false) {
     ? await ready.authModule.createUserWithEmailAndPassword(ready.auth, email, password)
     : await ready.authModule.signInWithEmailAndPassword(ready.auth, email, password);
   accountUser = result.user;
+  cloudHydratedUserId = null;
   initialized = false;
   return result.user;
 }
@@ -290,6 +305,7 @@ export async function verifyPhoneOtp(code) {
   if (!confirmationResult) throw new Error('Send the verification code to your phone first.');
   const result = await confirmationResult.confirm(code);
   accountUser = result.user;
+  cloudHydratedUserId = null;
   initialized = false;
   confirmationResult = null;
   return result.user;
@@ -301,6 +317,7 @@ export async function signOutAccount() {
   if (accountUser) cacheSnapshot(accountUser.uid, readLocalSnapshot());
   await ready.authModule.signOut(ready.auth);
   accountUser = null;
+  cloudHydratedUserId = null;
   Object.values(STORAGE_KEYS).forEach((key) => localStorage.removeItem(key));
   initialized = false;
 }
