@@ -2024,7 +2024,7 @@ document.addEventListener('click', (event) => {
   const resetButton = eventTarget.closest('#reset-current-task-button');
   if (resetButton) {
     event.preventDefault();
-    if (!window.confirm('Reset every SQL question across all 21 lessons, including XP and streaks? Bookmarks and profile details will be kept.')) return;
+    // Reset immediately on click; do not show a confirmation dialog.
     resetButton.disabled = true;
     void resetAllCourseProgress().catch((error) => {
       console.error('Could not reset all CodeBolt SQL progress:', error);
