@@ -28,23 +28,48 @@ def canonical_result_sets(result_sets):
 
 
 class SqlQuestionAuditTests(unittest.TestCase):
-    def test_course_has_exactly_twenty_one_requested_lessons(self):
+    def test_course_has_exactly_twenty_two_requested_lessons(self):
         expected_titles = [
-            'SELECT Statement', 'WHERE Clause', 'AND, OR, NOT Operators', 'BETWEEN & IN',
-            'Text Comparisons (=, !=, <>)', 'LIKE Operator', 'ORDER BY', 'DISTINCT & LIMIT',
-            'COUNT(), SUM(), AVG()', 'MIN(), MAX()', 'GROUP BY', 'HAVING Clause',
-            'UPDATE Statement', 'DELETE Statement', 'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN',
-            'FULL JOIN', 'Subqueries', 'Window Functions', 'Common Table Expressions (CTE)'
+            'SELECT Statement',
+            'WHERE Clause',
+            'AND, OR, NOT Operators',
+            'BETWEEN & IN',
+            'Text Comparisons (=, !=, <>)',
+            'LIKE Operator',
+            'ORDER BY',
+            'DISTINCT & LIMIT',
+            'COUNT(), SUM(), AVG()',
+            'MIN(), MAX()',
+            'GROUP BY',
+            'HAVING Clause',
+            'UPDATE Statement',
+            'DELETE Statement',
+            'ALTER TABLE Statement',
+            'INNER JOIN',
+            'LEFT JOIN',
+            'RIGHT JOIN',
+            'FULL JOIN',
+            'Subqueries',
+            'Window Functions',
+            'Common Table Expressions (CTE)',
         ]
         self.assertEqual(len(LESSONS), 10, 'the archived source lessons file remains unchanged')
         self.assertTrue(all(len(lesson['questions']) == 10 for lesson in LESSONS))
         self.assertEqual(len(FILTERING_QUESTIONS), 24, 'the original filtering bank remains unchanged')
         self.assertEqual(len(ALL_QUESTIONS), 124)
         self.assertEqual([lesson['title'] for lesson in ACTIVE_COURSE], expected_titles)
-        self.assertEqual(len(ACTIVE_COURSE), 21)
+        self.assertEqual(len(ACTIVE_COURSE), 22)
         active_questions = [question for lesson in ACTIVE_COURSE for question in lesson['questions']]
-        self.assertEqual(len(active_questions), 210)
-        self.assertEqual(len({question['id'] for question in active_questions}), 210)
+        self.assertEqual(len(active_questions), 220)
+        self.assertEqual(len({question['id'] for question in active_questions}), 220)
+        alter_lesson = ACTIVE_COURSE[14]
+        self.assertEqual(alter_lesson['slug'], 'alter-table')
+        self.assertEqual(sum(bool(question.get('free')) for question in alter_lesson['questions']), 5)
+        self.assertTrue(all(question.get('type') == 'state' for question in alter_lesson['questions']))
+        self.assertTrue(any('ADD COLUMN' in question['solution'].upper() for question in alter_lesson['questions']))
+        self.assertTrue(any('RENAME COLUMN' in question['solution'].upper() for question in alter_lesson['questions']))
+        self.assertTrue(any('DROP COLUMN' in question['solution'].upper() for question in alter_lesson['questions']))
+        self.assertTrue(any('RENAME TO' in question['solution'].upper() for question in alter_lesson['questions']))
         for lesson in ACTIVE_COURSE:
             self.assertEqual(len(lesson['questions']), 10, lesson['title'])
             self.assertEqual(sum(bool(question.get('free')) for question in lesson['questions']), 5, lesson['title'])

@@ -12,7 +12,7 @@ function addLine(message, passed) {
 
 async function runSelfTest() {
   try {
-    const response = await fetch('./sql-course.json?v=20261130-21-lessons-02', { cache: 'no-store' });
+    const response = await fetch('./sql-course.json?v=20261201-22-lessons-01', { cache: 'no-store' });
     if (!response.ok) throw new Error(`Unable to load sql-course.json (HTTP ${response.status}).`);
     const lessons = await response.json();
     let passed = 0;

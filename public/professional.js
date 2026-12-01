@@ -39,7 +39,7 @@
   let lessonsPromise;
   const getLessons = () => {
     if (!lessonsPromise) {
-      lessonsPromise = fetch(new URL('./sql-course.json?v=20261130-21-lessons-02', document.baseURI), { cache: 'no-store' })
+      lessonsPromise = fetch(new URL('./sql-course.json?v=20261201-22-lessons-01', document.baseURI), { cache: 'no-store' })
         .then((response) => { if (!response.ok) throw new Error(`Could not load sql-course.json (${response.status}).`); return response.json(); })
         .then((items) => {
           if (!Array.isArray(items)) throw new Error('Lesson data is not in the expected format.');

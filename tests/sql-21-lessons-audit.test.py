@@ -10,17 +10,34 @@ seed_match = re.search(r'const SAMPLE_DATABASE_SQL = `([\s\S]*?)`;', database_so
 assert seed_match, 'SAMPLE_DATABASE_SQL fixture must exist'
 seed_sql = seed_match.group(1)
 expected = [
-    'SELECT Statement', 'WHERE Clause', 'AND, OR, NOT Operators', 'BETWEEN & IN',
-    'Text Comparisons (=, !=, <>)', 'LIKE Operator', 'ORDER BY', 'DISTINCT & LIMIT',
-    'COUNT(), SUM(), AVG()', 'MIN(), MAX()', 'GROUP BY', 'HAVING Clause',
-    'UPDATE Statement', 'DELETE Statement', 'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN',
-    'FULL JOIN', 'Subqueries', 'Window Functions', 'Common Table Expressions (CTE)'
+    'SELECT Statement',
+    'WHERE Clause',
+    'AND, OR, NOT Operators',
+    'BETWEEN & IN',
+    'Text Comparisons (=, !=, <>)',
+    'LIKE Operator',
+    'ORDER BY',
+    'DISTINCT & LIMIT',
+    'COUNT(), SUM(), AVG()',
+    'MIN(), MAX()',
+    'GROUP BY',
+    'HAVING Clause',
+    'UPDATE Statement',
+    'DELETE Statement',
+    'ALTER TABLE Statement',
+    'INNER JOIN',
+    'LEFT JOIN',
+    'RIGHT JOIN',
+    'FULL JOIN',
+    'Subqueries',
+    'Window Functions',
+    'Common Table Expressions (CTE)',
 ]
 assert [lesson['title'] for lesson in course] == expected
-assert len(course) == 21
+assert len(course) == 22
 assert all(len(lesson['questions']) == 10 for lesson in course)
 ids = [q['id'] for lesson in course for q in lesson['questions']]
-assert len(ids) == 210 and len(set(ids)) == 210
+assert len(ids) == 220 and len(set(ids)) == 220
 
 checked = 0
 for lesson in course:
@@ -44,5 +61,5 @@ for lesson in course:
         finally:
             db.close()
 
-assert checked == 210
-print(f'21-lesson SQL audit passed: {checked} reference answers executed; 21 lessons; 10 questions each; five free and five Premium per lesson.')
+assert checked == 220
+print(f'22-lesson SQL audit passed: {checked} reference answers executed; 22 lessons; 10 questions each; five free and five Premium per lesson.')

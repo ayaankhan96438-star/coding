@@ -677,7 +677,7 @@ function renderInteractiveTutorial() {
       <strong>All Lessons</strong>
       <button type="button" class="tutorial-close" data-action="close-tutorial" aria-label="Close lessons">×</button>
     </div>
-    <div class="tutorial-topic-panel" aria-label="All 21 Lessons">
+    <div class="tutorial-topic-panel" aria-label="All 22 Lessons">
       <div class="tutorial-topic-options">${lessonLinks}</div>
     </div>`;
 }
@@ -1772,7 +1772,7 @@ async function resetAllCourseProgress() {
   if (message) {
     message.hidden = false;
     message.className = 'answer-message good';
-    message.textContent = 'All SQL questions across all 21 lessons have been reset. XP and streaks are cleared; bookmarks and profile details are kept.';
+    message.textContent = 'All SQL questions across all 22 lessons have been reset. XP and streaks are cleared; bookmarks and profile details are kept.';
   }
   void refreshPromise.catch((error) => console.warn('The practice view could not refresh after reset:', error));
   void Promise.resolve(window.QueryPathAccount?.saveAccountState?.()).then((cloudSaved) => {
@@ -1837,7 +1837,7 @@ async function start() {
   // Fetch lesson data while Firebase restores the learner's account in parallel.
   const lessonsController = new AbortController();
   const lessonsTimeoutId = window.setTimeout(() => lessonsController.abort(), 15000);
-  const lessonsRequest = fetch(new URL('./sql-course.json?v=20261130-21-lessons-02', document.baseURI), {
+  const lessonsRequest = fetch(new URL('./sql-course.json?v=20261201-22-lessons-01', document.baseURI), {
     cache: 'default',
     signal: lessonsController.signal
   }).catch((error) => ({ requestError: error }));
@@ -1899,16 +1899,16 @@ async function start() {
     } catch (error) {
       throw new Error(`sql-course.json was returned but could not be parsed as JSON: ${error.message}`);
     }
-    if (!Array.isArray(activeCourse) || activeCourse.length !== 21
+    if (!Array.isArray(activeCourse) || activeCourse.length !== 22
       || activeCourse.some((lesson) => !lesson || typeof lesson.slug !== 'string' || !Array.isArray(lesson.questions) || lesson.questions.length !== 10)) {
-      throw new Error('sql-course.json must contain exactly 21 lessons with 10 questions each. Re-extract the complete Codeora ZIP into one folder.');
+      throw new Error('sql-course.json must contain exactly 22 lessons with 10 questions each. Re-extract the complete Codeora ZIP into one folder.');
     }
     const allActiveQuestions = activeCourse.flatMap((lesson) => lesson.questions);
     const activeQuestionIds = allActiveQuestions.map((question) => question.id);
     if (allActiveQuestions.some((question) => !question || typeof question.id !== 'string' || typeof question.text !== 'string' || typeof question.solution !== 'string' || typeof question.free !== 'boolean')
-      || new Set(activeQuestionIds).size !== 210
+      || new Set(activeQuestionIds).size !== 220
       || activeCourse.some((lesson) => lesson.questions.filter((question) => question.free).length !== 5)) {
-      throw new Error('The active course must contain 210 unique, valid questions with five free and five Premium questions per lesson.');
+      throw new Error('The active course must contain 220 unique, valid questions with five free and five Premium questions per lesson.');
     }
     lessons = activeCourse.map((lesson) => ({
       id: lesson.slug,
@@ -1928,7 +1928,7 @@ async function start() {
       questionIds: lesson.questions.map((question) => question.id),
       lessonIndex
     }));
-    SQL_TOPIC_GROUPS = [{ title: 'SQL Course · 21 Lessons', topics: SQL_TOPICS }];
+    SQL_TOPIC_GROUPS = [{ title: 'SQL Course · 22 Lessons', topics: SQL_TOPICS }];
     TOPIC_BY_SLUG = Object.fromEntries(SQL_TOPICS.map((topic) => [topic.slug, topic]));
 
     initializeProgressRecords();

@@ -21,7 +21,7 @@ assert.match(app, /if \(queryEditedWhileEngineLoading\)[\s\S]{0,140}scheduleQuer
 assert.match(app, /const nextState = clearAllCourseProgress\(\);/, 'reset clears all course question states');
 const resetBlock = app.slice(app.indexOf('async function resetAllCourseProgress()'), app.indexOf('function refreshFinishLessonButton()'));
 assert.match(resetBlock, /const refreshPromise = openLesson\(/, 'reset refreshes the active lesson');
-assert.match(resetBlock, /All SQL questions across all 21 lessons have been reset/, 'reset reports the full-course reset immediately');
+assert.match(resetBlock, /All SQL questions across all 22 lessons have been reset/, 'reset reports the full-course reset immediately');
 assert.match(resetBlock, /void refreshPromise\.catch/, 'reset does not wait for SQL engine initialization to finish');
 assert.match(resetBlock, /void Promise\.resolve\(window\.QueryPathAccount\?\.saveAccountState\?\.\(\)\)/, 'cloud reset sync runs in the background');
 assert.match(app, /Delegate Reset so replacing the lesson workspace never drops its handler/, 'Reset uses stable document-level event delegation');
@@ -37,6 +37,6 @@ assert.match(accountCore, /Firebase services took too long to load\. CodeBolt wi
 assert.match(accountBootstrap, /account-core\.js\?v=20261201-interaction-recovery-02/, 'the bounded account startup module is cache-busted');
 for (const [name, html] of [['Home', homeHtml], ['Lessons', lessonsHtml]]) {
   assert.match(html, /id="interactive-topics"/, `${name} page includes the shared lesson menu mount`);
-  assert.match(html, /app\.js\?v=20261201-reset-immediate-01/, `${name} page loads the fixed app code`);
+  assert.match(html, /app\.js\?v=20261201-22-lessons-01/, `${name} page loads the fixed app code`);
 }
 console.log('Startup reliability tests passed: All Lessons routing, startup menu population, writable SQL editor, non-blocking reset, and bounded Firebase startup.');
