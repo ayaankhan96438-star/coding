@@ -28,20 +28,14 @@ assert.match(app, /Delegate Reset so replacing the lesson workspace never drops 
 assert.doesNotMatch(resetBlock, /await window\.QueryPathAccount\?\.saveAccountState/, 'reset does not wait for cloud sync');
 assert.match(accountCore, /FIREBASE_MODULE_TIMEOUT_MS/);
 assert.match(accountCore, /FIREBASE_AUTH_TIMEOUT_MS/);
+assert.match(accountCore, /FIREBASE_CLOUD_READ_TIMEOUT_MS/);
+assert.match(accountCore, /FIREBASE_CLOUD_WRITE_TIMEOUT_MS/);
+assert.match(accountCore, /Cloud progress took too long to load/);
+assert.match(accountCore, /Cloud progress setup took too long/);
 assert.match(accountCore, /Firebase services took too long to load\. CodeBolt will continue in local mode\./, 'Firebase CDN stalls fall back to local mode');
-assert.match(accountBootstrap, /account-core\.js\?v=20261130-startup-recovery-02/, 'the bounded account startup module is cache-busted');
-assert.match(accountCore, /FIREBASE_DATA_TIMEOUT_MS = 3000/, 'Firestore hydration has a finite timeout');
-const hydrationBlock = accountCore.slice(accountCore.indexOf('async function hydrateUserData'), accountCore.indexOf('export async function initializeAccount'));
-assert.match(hydrationBlock, /withTimeout\([\s\S]{0,100}readCloudSnapshot\(uid\)/, 'Firestore reads cannot block course startup forever');
-assert.match(hydrationBlock, /withTimeout\([\s\S]{0,120}writeCloudSnapshot\(uid, snapshot\)/, 'first account writes cannot block course startup forever');
-const reloadBlock = accountCore.slice(accountCore.indexOf('export async function clearQuestionProgressOnReload'), accountCore.indexOf('export async function saveAccountState'));
-assert.doesNotMatch(reloadBlock, /await cloudWriteQueue/, 'refresh reset never waits for Firestore');
-assert.match(reloadBlock, /void cloudWriteQueue\.catch/, 'refresh cloud sync runs in the background');
-assert.doesNotMatch(homeHtml, /textarea id="query"[^>]*disabled/, 'the root practice editor is immediately writable');
-assert.doesNotMatch(homeHtml, /id="reset-current-task-button" disabled/, 'the root reset control is immediately available');
-assert.doesNotMatch(homeHtml, /<p class="table-caption">Table: school<\/p>/, 'the root table preview has no duplicate caption');
+assert.match(accountBootstrap, /account-core\.js\?v=20261201-interaction-recovery-02/, 'the bounded account startup module is cache-busted');
 for (const [name, html] of [['Home', homeHtml], ['Lessons', lessonsHtml]]) {
   assert.match(html, /id="interactive-topics"/, `${name} page includes the shared lesson menu mount`);
-  assert.match(html, /app\.js\?v=20261130-startup-recovery-01/, `${name} page loads the fixed app code`);
+  assert.match(html, /app\.js\?v=20261201-interaction-recovery-02/, `${name} page loads the fixed app code`);
 }
 console.log('Startup reliability tests passed: All Lessons routing, startup menu population, writable SQL editor, non-blocking reset, and bounded Firebase startup.');

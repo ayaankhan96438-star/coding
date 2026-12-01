@@ -1724,12 +1724,10 @@ function insertTableName(tableName) {
 }
 
 async function resetAllCourseProgress() {
+  // Reset is a course-wide action and must work even if no task is currently
+  // selected (for example, during a slow startup or after a navigation error).
   const selection = getQuestionById(currentQuestionId);
-  if (!selection) {
-    throw new Error('No active task is selected. Open a lesson task first.');
-  }
-
-  const { question } = selection;
+  const question = selection?.question || getActiveTopicQuestions().find((item) => isUnlocked(item)) || lessons[currentLessonIndex]?.questions?.find((item) => isUnlocked(item));
   queryEditedWhileEngineLoading = false;
   cancelAutoAdvance();
   cancelAutoCheck();
@@ -1748,7 +1746,8 @@ async function resetAllCourseProgress() {
   try {
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(progressData));
     localStorage.setItem(GAMIFICATION_KEY, JSON.stringify(gamificationData));
-    localStorage.setItem(SELECTED_QUESTION_KEY, question.id);
+    if (question?.id) localStorage.setItem(SELECTED_QUESTION_KEY, question.id);
+    else localStorage.removeItem(SELECTED_QUESTION_KEY);
     localStorage.removeItem(SHARED_QUERY_KEY);
     localStorage.removeItem(QUERY_DRAFTS_KEY);
     const queryEditor = $('#query');
@@ -1767,7 +1766,7 @@ async function resetAllCourseProgress() {
   // SQL.js is allowed to hold the reset button hostage while a network request runs.
   const activeLessonIndex = currentLessonIndex;
   const activeTopicSlug = currentTopicSlug;
-  const activeQuestionId = question.id;
+  const activeQuestionId = question?.id || null;
   const refreshPromise = openLesson(activeLessonIndex, false, activeQuestionId, activeTopicSlug);
   const message = $('#answer-message');
   if (message) {
